@@ -64,7 +64,7 @@ Kredi kartı (284.807 işlem, 48 saat, Time'a göre sıralı)
 
 | Kod | Veri | D içindeki bölme | Öznitelik | Ölçekleme | Dengeleme |
 |---|---|---|---|---|---|
-| **Doğru** | İkisi | Kronolojik %80/%20 + purge | Geçmişe bakan `rolling(n)` | Pipeline içinde, yalnızca eğitimde | Yalnızca dolandırıcılıkta, Pipeline içinde SMOTE [8, 9]; sıra **SMOTE → StandardScaler → model**, `sampling_strategy=1.0` (1:1), önceden sabit |
+| **Doğru** | İkisi | Kronolojik %80/%20 + purge | Geçmişe bakan `rolling(n)` | Pipeline içinde, yalnızca eğitimde | Yalnızca dolandırıcılıkta, Pipeline içinde SMOTE [8, 9]; sıra **StandardScaler → SMOTE → model** (ölçekleyici yalnızca gerçek eğitim satırlarına uydurulur, SMOTE ölçeklenmiş uzayda çalışır), `sampling_strategy=1.0` (1:1), önceden sabit |
 | (a) | İkisi | **Rastgele** %80/%20 (dolandırıcılıkta katmanlı) | Doğru | Doğru | Doğru |
 | (b5), (b10), (b20), (b-hepsi) | BIST | Doğru | **`rolling(n, center=True)`** (ilgili pencerede) | Doğru | – |
 | (c) | Dolandırıcılık | Doğru | Doğru | Doğru | **SMOTE, bölmeden önce D'nin tamamına** |
@@ -73,16 +73,25 @@ Kredi kartı (284.807 işlem, 48 saat, Time'a göre sıralı)
 
 Hatalı kurulumlarda tasarım gereği ince ama kritik ayrıntılar:
 
-- **(b) pencereleri.** pandas `rolling(n, center=True)` çift pencerelerde simetrik değildir. Bağımsız inceleme şu aralıkları bildirdi: n=5 için t−2…t+2 (2 gelecek gün), n=10 için t−5…t+4 (4 gelecek gün), n=20 için t−10…t+9 (9 gelecek gün). Bu aralıklar kodda bir birim testiyle doğrulanır ve Bölüm 5'teki tabloya yazılır. Üç pencerenin hepsinde t+1 kapanışı, yani hedef bilgisi, özniteliğe girer (GB 3).
-- **(b) ve gerçek değerlendirme.** Merkezlenmiş ortalama canlı ortamda hesaplanamaz, çünkü geleceğe ihtiyaç duyar. (b) modeli E'de değerlendirilirken öznitelik, her t günü için **yalnızca t'ye kadar olan veriyle** aynı formülle hesaplanır (`center=True`, `min_periods=1`, seri t'de kesilir). Bu hesap fiilen daha kısa, geriye bakan bir ortalamaya dönüşür. Dolayısıyla ölçülen şey, sızıntılı öznitelikle eğitilen modelin canlıda **eğitim–kullanım uyumsuzluğuyla** (train/serve skew) karşılaşmasıdır. Rapor bunu açıkça bu adla yazar. Baharda ikinci bir varyant da raporlanır: t'de hesaplanabilen en son tam merkezli değer (n=5 için t−2'deki değer).
-- **(c) ve kronolojik konum.** SMOTE, doğru kurulumdakiyle **aynı öznitelik uzayında** (Time olmadan) ve aynı ayarla (`sampling_strategy=1.0`) çalışır. Tek fark, uygulandığı yerdir: bölmeden önce D'nin tamamı. Sentetik örneğin zaman bilgisi yoktur. Bu yüzden ona, öznitelik uzayındaki **en yakın gerçek dolandırıcılığın Time değeri** atanır ve kronolojik bölme bu zamana göre yapılır. Böylece "tek karar değişir" ilkesi korunur. Test kümesine giren sentetik örneklerin sayısı da raporlanır (GB 1).
+- **(b) pencereleri.** pandas `rolling(n, center=True)` çift pencerelerde simetrik değildir. Aralıklar pandas 2.3.3 ile **doğrulandı** (bkz. 3.9): n=5 için t−2…t+2 (2 gelecek gün), n=10 için t−5…t+4 (4 gelecek gün), n=20 için t−10…t+9 (9 gelecek gün). Kodda bir birim testi bu aralıkları korur; Bölüm 5'teki tabloya yazılır. Üç pencerenin hepsinde t+1 kapanışı, yani hedef bilgisi, özniteliğe girer (GB 3).
+- **(b) ve D'nin son günleri.** D'nin sonunda kesilmiş seride merkezlenmiş pencere tamamlanamaz: `min_periods` verilmediğinde son 2, 4 ve 9 gün NaN olur (doğrulandı). Bu satırlar (b) kurulumunda D'den düşürülür. Bu yüzden (b)'nin iç testi doğru kurulumunkinden birkaç gün kısadır; iç testteki karşılaştırmalar (McNemar dahil) **ortak tarihler** üzerinde yapılır.
+- **(b) ve gerçek değerlendirme.** Merkezlenmiş ortalama canlı ortamda hesaplanamaz, çünkü geleceğe ihtiyaç duyar. (b) modeli E'de değerlendirilirken öznitelik, her t günü için **yalnızca t'ye kadar olan veriyle** aynı formülle hesaplanır (`center=True`, `min_periods=1`, seri t'de kesilir). Bu hesap fiilen daha kısa, geriye bakan bir ortalamaya dönüşür: n=5'te son 3 günün, n=10'da son 6 günün, n=20'de son 11 günün ortalaması (doğrulandı). Dolayısıyla ölçülen şey, sızıntılı öznitelikle eğitilen modelin canlıda **eğitim–kullanım uyumsuzluğuyla** (train/serve skew) karşılaşmasıdır. Rapor bunu açıkça bu adla yazar. Baharda ikinci bir varyant da raporlanır: t'de hesaplanabilen en son tam merkezli değer (n=5 için t−2'deki değer).
+- **Bölme tarihe bağlıdır.** Bütün kurulumlar doğru kurulumun tarih (dolandırıcılıkta Time) indeksini ve tarihle sabitlenmiş kesim noktalarını (D/E sınırı, iç bölme sınırı, purge günü) kullanır. Hatalı bir kurulum bu tarihlerin yalnızca alt kümesinden satır düşürebilir (ör. (b20)'de NaN olan günler); %80/%20 oranı kalan satırlar üzerinde yeniden hesaplanmaz. Böylece iç eğitim ve iç test dönemleri kurulumlar arasında kaymaz.
+- **(c) ve kronolojik konum.** SMOTE, doğru kurulumdakiyle **aynı öznitelik uzayında** (Time olmadan, ölçeklenmiş) ve aynı ayarla (`sampling_strategy=1.0`) çalışır. Zaman kesimi sabit olduğu için ölçekleyici, doğru kurulumdaki gibi **iç eğitimdeki gerçek satırlara** uydurulur ve D bununla dönüştürülür. Tek fark, SMOTE'un uygulandığı yerdir: bölmeden önce D'nin tamamı. Sentetik örneğin zaman bilgisi yoktur. Bu yüzden ona, öznitelik uzayındaki **en yakın gerçek dolandırıcılığın Time değeri** atanır ve kronolojik bölme bu zamana göre yapılır. Böylece "tek karar değişir" ilkesi korunur. Test kümesine giren sentetik örneklerin sayısı da raporlanır (GB 1).
+- **(d) dolandırıcılıkta.** Ölçekleyici D'deki gerçek satırların tamamına uydurulur, ardından Pipeline'daki SMOTE yalnızca iç eğitimde çalışır. Doğru kurulumda da ölçekleyici gerçek satırlara (yalnızca iç eğitim) uydurulduğu için tek değişen, iç testin ölçekleyiciye girmesidir. (Önceki SMOTE → Scaler sırası, (d)'de ölçekleyicinin SMOTE'suz veriye uydurulmasını da değiştirdiği için bırakıldı; ikinci inceleme, 11. bölüm.)
 - **(d) ağaç modellerinde.** Ağaç modelleri ölçekten etkilenmez, bu yüzden (d) etkisinin LR dışında yaklaşık sıfır çıkması beklenir. Bu bir kontrol bulgusudur ve öyle raporlanır.
 
 ### 3.2 Öznitelikler ve hedef (PT 1b)
 
+**BIST 100**
 - Hedef: `Close[t+1] > Close[t]`
 - Öznitelikler: 1, 2, 3 ve 5 günlük log getiri gecikmeleri; `Close / SMA(n) − 1`, burada n ∈ {5, 10, 20}
 - Hacim kullanılmaz, gelişme raporunda yazıldığı gibi.
+
+**Kredi kartı**
+- Hedef: `Class`
+- Öznitelikler: V1–V28 ve **`log(1 + Amount)`** (K9). Time öznitelik değildir; yalnızca sıralama ve bölme için kullanılır (gelişme raporuyla aynı).
+- **Gerekçe (K9).** Amount çok sağa çarpıktır (gelişme raporu Tablo 3). Standartlaştırma çarpıklığı gidermez: birkaç çok büyük tutar, ölçeklenmiş uzayda SMOTE'un komşu aramasını ve LR katsayısını yine domine eder. Ham ölçekte bu etkinin ne kadar güçlü olduğu sentetik veriyle gösterildi (3.9, madde 7). `log(1 + x)` satır bazlıdır ve hiçbir şeyi veriden öğrenmez. Bu yüzden sızıntı yaratmaz ve bütün kurulumlarda aynıdır. Gelişme raporundaki "Amount" ifadesi bu dönüşümle güncellenir ve gerekçesi Bölüm 5'te yazılır.
 
 ### 3.3 Modeller (PT 4)
 
@@ -106,8 +115,8 @@ Hiperparametreler önceden sabitlenir, test verisine bakılarak ayar yapılmaz v
 - **Bilinen karışma etkisi (sınırlılık).** (a)'da rastgele bölme, modelin D'nin son günlerini de görerek eğitilmesini sağlar. Doğru kurulumun eğitimi ise E'den yaklaşık 446 gün önce biter. Bu yüzden Δ_E'nin bir kısmı sızıntıdan değil, eğitim verisinin daha güncel olmasından gelebilir. Raporda bu sınırlılık olarak yazılır.
 - **İstatistik.**
   - 5 tohum için ortalama ± std.
-  - E üzerinde bootstrap ile %95 güven aralığı. Fiyatta blok bootstrap [14] kullanılır; blok uzunluğu önceden sabitlenir: l = ⌈n^(1/3)⌉, E için 250^(1/3) ≈ 6,3 → **l = 7**. Dolandırıcılıkta bootstrap sınıfa göre katmanlıdır.
-  - McNemar [13], yalnızca Ç3'teki karşılaştırmalarda. Tohumlar eşlenir (hatalı tohum i ile doğru tohum i). Her tohum için p değeri hesaplanır; **medyan p** ve 5 tohumun kaçında p < 0,05 olduğu raporlanır. Bu kural sonuçlar görülmeden önce sabitlenmiştir. Deterministik LR'de 5 p değeri özdeştir ve bu açıkça not edilir. Çoklu karşılaştırma için Holm düzeltmesi baharda uygulanır.
+  - %95 güven aralığı yalnızca **E'de tanımlı ölçüler** için verilir: M(·, E) ve Δ_E. Eşleştirilmiş bootstrap kullanılır: iki kurulum için aynı yeniden örneklem indeksleri alınır ve her örneklemde metrik, 5 tohumun tahminlerinden hesaplanan metriklerin ortalamasıdır. Fiyatta blok bootstrap [14] kullanılır; blok uzunluğu önceden sabitlenir: l = ⌈n^(1/3)⌉, E için 250^(1/3) ≈ 6,3 → **l = 7**. Dolandırıcılıkta bootstrap sınıfa göre katmanlıdır. Δ_R ve yanılsama payı yalnızca tohumlar üzerinden ortalama ± std ile verilir.
+  - McNemar [13], yalnızca Ç3'teki karşılaştırmalarda. Kesin (binom) sürümü kullanılır: uyumsuz çiftler b ve c ise p = `scipy.stats.binomtest(b, b + c, 0.5)`. Kesin sürüm her örneklem büyüklüğünde geçerlidir, bu yüzden ayrıca `statsmodels` gerekmez. Uyumsuz çift yoksa (b + c = 0; ör. ağaçlarda (d)) p = 1 yazılır ve "uyumsuz çift yok" notu düşülür. Tohumlar eşlenir (hatalı tohum i ile doğru tohum i). Her tohum için p değeri hesaplanır; **medyan p** ve 5 tohumun kaçında p < 0,05 olduğu raporlanır. Medyan p bir test istatistiği değil, betimleyici bir özettir; raporda böyle yazılır. Bu kural sonuçlar görülmeden önce sabitlenmiştir. Deterministik LR'de 5 p değeri özdeştir ve bu açıkça not edilir. Çoklu karşılaştırma için Holm düzeltmesi baharda uygulanır.
 
 ### 3.5 Rastgelelik kaynağı tablosu (GB 2)
 
@@ -118,8 +127,10 @@ Hiperparametreler önceden sabitlenir, test verisine bakılarak ayar yapılmaz v
 | (a) | **Tohumla değişir** | Bölme üzerinden değişir | Bölme ve model | Tohumla değişir (dolandırıcılık) |
 | (b), (d) | Sabit | Deterministik (BIST) | Tohumla değişir | – / doğruyla aynı |
 | (c) | Sabit zaman kesimi, ama sentetik örnekler tohumla değişir, bu yüzden iç test de değişir | SMOTE üzerinden | Tohumla değişir | Tohumla değişir |
+| (d) (dolandırıcılık) | Sabit | SMOTE üzerinden değişir | Tohumla değişir | Tohumla değişir |
+| Hepsi | **Tohumla değişir** ((a) içerdiği için) | Bölme (ve dolandırıcılıkta SMOTE) üzerinden | Bölme ve model | Tohumla değişir (dolandırıcılık) |
 
-- Bu tablo kodda CSV'nin `rastgelelik_kaynagi` sütunundan otomatik üretilir.
+- Bahar döneminde bu tablo CSV'nin `rastgelelik_kaynagi` sütunundan otomatik üretilir. Bu dönem kod yalnızca doğru kurulumu ve (b5)'i çalıştırdığı için rapordaki Tablo 7 elle yazılır ve doğru ile (b5) satırları pilot sonuçlarıyla (LR std = 0) doğrulanır.
 - Bahar için ek bir ayrıştırma yapılır: (a)'da bölme tohumu sabit tutulup model tohumu değiştirilir, sonra tersi yapılır.
 
 ### 3.6 Walk-forward (GB 2)
@@ -131,7 +142,7 @@ Hiperparametreler önceden sabitlenir, test verisine bakılarak ayar yapılmaz v
 
 - **Kural (PT 6, birebir):** Model yükseliş bekliyorsa t kapanışında alınır, t+1 kapanışında satılır. Düşüş bekliyorsa işlem yapılmaz.
 - **Maliyet:** c ∈ {0 (ana sonuç), %0,1, %0,2}. "İşlem" tek bir alım ya da tek bir satım olarak tanımlanır (piyasadaki yaygın komisyon tanımı). Bu yüzden işlem yapılan her gün **2c** maliyetle sonuçlanır. Okuma farkı sonucu değiştirebileceği için, "al-sat çifti başına c" yorumu ek bir satırda verilir. **Al-tut stratejisine de** dönem başındaki alımda ve dönem sonundaki satımda c uygulanır; karşılaştırma ancak böyle adil olur.
-- **Değerlendirme dönemi:** Bütün kurulumlar **E'deki aynı 250 günde** karşılaştırılır. "Raporlanan" simülasyon her kurulumun kendi iç testinde yapılır. (a)'nın iç testi bitişik bir dönem değildir, bu yüzden aynı günlerdeki al-tut ile karşılaştırılır ve bu not edilir.
+- **Değerlendirme dönemi:** **Raporlanan** (her kurulumun kendi iç testi) ve **gerçek** (E'deki aynı 250 gün) simülasyon yan yana verilir. PT'nin göstermek istediği, sızıntılı modelin kâğıt üzerinde ne kadar kazandırıyormuş gibi göründüğü ile gerçekte ne kazandırdığı arasındaki farktır. Her BIST hatası için en az LR ve XGB kullanılır; RF/XGB'de 5 tohumun ortalama getirisi raporlanır. (a)'nın iç testi bitişik bir dönem değildir, bu yüzden aynı günlerdeki al-tut ile karşılaştırılır ve bu not edilir.
 - **Çıktılar:** Toplam getiri, al-tut getirisi, işlem sayısı ve isabet oranı (PT). İkincil olarak Sharpe oranı ve maksimum düşüş.
 
 ### 3.8 Otomatik denetimler (PT 7 + taahhüt)
@@ -142,9 +153,31 @@ Hiperparametreler önceden sabitlenir, test verisine bakılarak ayar yapılmaz v
 2. Doğru kurulumda hiçbir öznitelik `Close[t+1]` değiştirildiğinde değişmiyor (gelecek bilgisi testi).
 3. Ölçekleyici ve SMOTE yalnızca eğitim indeksleriyle `fit` ediliyor.
 4. E, hiçbir kurulumun eğitim veya iç test indeksinde yok. D'deki hiçbir öznitelik, (b) dahil, E fiyatı değiştirildiğinde değişmiyor.
+5. Aynı tohumla iki çalıştırma aynı `results.csv`'yi üretiyor (`git_commit` ve zaman damgası sütunları hariç).
 6. (b)'nin gelecek gün aralıkları (n = 5, 10, 20) 3.1'deki tabloyla aynı.
 7. Gerçek başarım, iç eğitimle uydurulmuş modelin kendisiyle ölçülüyor; yeniden eğitim yok.
-5. Aynı tohumla iki çalıştırma aynı `results.csv`'yi üretiyor.
+8. (c)'de sentetik örneklerin her birine bir Time değeri atanmış ve bu değer D'nin zaman aralığında.
+9. (b)'nin canlı hesabı: seri t'de kesildiğinde değer son 3 / 6 / 11 günün ortalaması.
+10. BIST'te LR iki farklı tohumla özdeş tahmin veriyor (std = 0'ın kaynağı); Pipeline'da SMOTE `predict` sırasında çalışmıyor.
+
+**Bu dönem yazılacaklar:** 1, 2, 3, 5, 6, 7, 9 ve 10. maddeler, doğru kurulum ve (b5) için; 4. madde doğru kurulum ve (b5) için. 4. maddenin diğer kurulumları ve 8. madde, o kurulumlar yazıldığında (bahar).
+
+### 3.9 Kütüphane davranışlarının doğrulanması (11.12.2026)
+
+Tasarımın dayandığı varsayımlar, `requirements.txt`'deki sabit sürümlerle (Python 3.10.11, pandas 2.3.3, numpy 2.2.6, scikit-learn 1.7.2, imbalanced-learn 0.14.2, xgboost 3.2.0, scipy 1.15.3) sentetik veri üzerinde denendi. Proje verisi kullanılmadı.
+
+| # | Varsayım | Sonuç |
+|---|---|---|
+| 1 | `rolling(n, center=True)` aralıkları: n=5 → t−2…t+2, n=10 → t−5…t+4, n=20 → t−10…t+9 | ✔ Doğru |
+| 2 | Seri t'de kesilince `min_periods=1` ile değer son 3 / 6 / 11 günün ortalaması; `min_periods` olmadan son 2 / 4 / 9 gün NaN | ✔ Doğru |
+| 3 | XGBoost'ta `subsample = colsample_bytree = 1,0` iken tohum tahminleri değiştirmiyor; 0,8 iken değiştiriyor; aynı tohum her iki durumda da aynı sonucu veriyor | ✔ Doğru (K2'nin gerekçesi) |
+| 4 | LR (lbfgs) tohumdan bağımsız, deterministik | ✔ Doğru (BIST'te LR std = 0) |
+| 5 | RF, `n_jobs=-1` ile aynı tohumda iki çalıştırmada özdeş | ✔ Doğru |
+| 6 | imblearn Pipeline'da SMOTE yalnızca `fit` sırasında çalışıyor, `predict` örnek sayısını değiştirmiyor; `fit_resample` orijinal satırları başta ve sırasıyla bırakıyor | ✔ Doğru (K5'te sentetik satırların ayırt edilmesi buna dayanır) |
+| 7 | Ölçeklenmemiş, çarpık Amount SMOTE komşularını domine ediyor mu? | **Evet**: komşuların %96'sı Amount'a göre belirleniyor; `log(1 + Amount)` ile %34 → K9 ve Scaler → SMOTE sırası |
+| 8 | Kesin McNemar scipy ile hesaplanabiliyor | ✔ Doğru; ancak b + c = 0 iken `binomtest` hata veriyor (ikinci inceleme) → bu durumda p = 1 yazılır |
+
+Doğrulama betiği proje kodu değildir; kodlama başladığında 1, 2, 4 ve 6. maddeler `tests/` altında birim testine dönüştürülür (3.8'de 6, 9 ve 10. maddeler).
 
 ---
 
@@ -163,8 +196,11 @@ src/
   ozet.py          ortalama ± std tabloları, şekiller → results/
 tests/             3.8'deki denetimler
 results/results.csv   uzun biçim: veri, kurulum, pencere, model, tohum, degerlendirme(ic/E/wf_k),
-                      metrikler, n_test, n_pozitif, rastgelelik_kaynagi, git_commit, maliyet
+                      metrikler, n_test, n_pozitif, n_sentetik_test, rastgelelik_kaynagi,
+                      maliyet, git_commit, zaman_damgasi
 ```
+
+**Ortam.** Python 3.10 (`py -3.10 -m venv .venv`), `requirements.txt`'deki sabit sürümler. `pytest` dosyada yok; `pytest==9.2.0` olarak eklenir. Bu makinede ortam 11.12.2026'da kuruldu ve sürümler doğrulandı.
 
 README güncellenir: kurulum, veri indirme, `deney.py` komutları, çıktıların yeri (GD: "GitHub deposunda güncel kod ve kodun nasıl çalıştırılacağını anlatan bir README"). README'deki eski "tek %80/%20 bölme" anlatımı D/E düzenine göre değiştirilir. Yerelde kalan `data/README.md.new` dosyası silinir. BIST verisi yeniden indirilirse SHA-256 özeti 18.11.2026'daki değerle karşılaştırılır; farklıysa bu durum raporda not edilir.
 
@@ -179,19 +215,19 @@ README güncellenir: kurulum, veri indirme, `deney.py` komutları, çıktıları
 | 5–10 | Depo, görev dağılımı, literatür, veri, EDA, gelişme raporu | Tamam | – |
 | 11 | Kronolojik bölme, ön işleme yalnızca eğitimde (Pipeline), tek modelle ilk sonuç | **Yok** | `veri`, `ozellikler`, `bolme`, `kurulumlar(dogru)`, D/E ayrımı. BIST ve dolandırıcılıkta LR ile ilk sonuç. |
 | 12 | Tek komutla çalışan betik: tohumlar, ortalama ± std, CSV | **Yok** | `deney.py` (tohum döngüsü), `results.csv`, ortalama ± std özeti, rastgelelik tablosu. Bu dönem yalnızca doğru kurulum ve (b5) çalışır durumda olur; diğer hatalı koşullar bahara kalır. |
-| 13 | Pilot (1 veri, 1 model, 1 koşul); bahar planı; başarı ölçütleri; rapora başlama | **Yok** | Pilot: **BIST, LR**, doğru kurulum ve karşılaştırma için tek hatalı koşul **(b5)**, 5 tohum. (b5) seçildi çünkü test kümesini değiştirmeyen tek fiyat hatasıdır: GB 1'in dört öğesi (raporlanan başarım, gerçek başarım, dış test, McNemar) ve GB 2'deki LR std = 0 aynı pilotta sayıyla gösterilir. Takvimin "1 koşul" ifadesi, değerlendirilen hatalı koşulun sayısı olarak yorumlanır; doğru kurulum her karşılaştırmanın referansıdır. Bahar planı ve ölçütler 5.3 ve 7'de. |
+| 13 | Pilot (1 veri, 1 model, 1 koşul); bahar planı; başarı ölçütleri; rapora başlama | **Yok** | Pilot: **BIST, LR**, doğru kurulum ve karşılaştırma için tek hatalı koşul **(b5)**, 5 tohum. (b5) seçildi çünkü GB 3'ün doğrudan konusu olan hatadır ve iç testi ortak tarihlere indirgenince (yalnızca 2 gün kısalır) doğru kurulumla doğrudan karşılaştırılabilir; E zaten ortaktır. Böylece GB 1'in raporlanan ve gerçek başarım ayrımı ile GB 2'deki LR std = 0 aynı pilotta sayıyla gösterilir. McNemar yetişirse eklenir (K6). Takvimin "1 koşul" ifadesi, değerlendirilen hatalı koşulun sayısı olarak yorumlanır; doğru kurulum her karşılaştırmanın referansıdır. Bahar planı ve ölçütler 5.3 ve 7'de. |
 | 14 | Dönem sonu raporu, 18.12.2026 23:59 | – | 8. bölüm |
 
 ### 5.2 Bu haftanın günlük planı
 
 | Gün | İş | Sorumlu |
 |---|---|---|
-| Cu 11.12 | Yol haritasının Yağızhan tarafından onaylanması, `main`'e birleştirilmesi. Veri indirme (BIST betikle, kredi kartı Kaggle'dan elle) ve SHA-256 karşılaştırması. 2. bölümdeki sayımlar. | Furkan; Yağızhan onaylar |
-| Ct 12.12 | `veri.py` (D/E), `ozellikler.py`, `bolme.py` ve testleri (3.8) | Furkan (BIST), Yağızhan (dolandırıcılık) |
-| Pz 13.12 | `kurulumlar.py` (doğru), iki veri setinde LR ile ilk sonuç (11. hafta çıktısı) | İkisi, kendi hattında |
-| Pt 14.12 | `deney.py` tohum döngüsü, `results.csv`, ortalama ± std (12. hafta çıktısı). Pilot: BIST, LR, doğru + (b5), iç test ve E (13. hafta çıktısı). | Furkan: betik ve pilot. Yağızhan: testler ve inceleme. |
-| Sa 15.12 | **Asgari hedef tamam.** README, PR, karşılıklı inceleme. **Rapora başlanır** (Bölüm 4 ve 5). Yalnızca zaman kalırsa: McNemar ve walk-forward pilotu. | Furkan: README ve rapor. Yağızhan: PR incelemesi. |
-| Ça 16.12 | Rapor: Bölüm 1–7, tablolar ve şekiller, referanslar | Furkan birleştirir, ikisi yazar |
+| Cu 11.12 | Ortam kurulumu (Python 3.10, sabit sürümler, GitHub CLI; **yapıldı**). Yol haritasının Yağızhan tarafından onaylanması, `main`'e birleştirilmesi. | Furkan; Yağızhan onaylar |
+| Ct 12.12 | Veri indirme (BIST betikle, kredi kartı Kaggle'dan elle, oturum gerekir) ve SHA-256 karşılaştırması; 2. bölümdeki sayımlar. `veri.py` (D/E), `ozellikler.py`, `bolme.py` ve testleri. | Furkan (BIST), Yağızhan (dolandırıcılık) |
+| Pz 13.12 | `kurulumlar.py` (doğru), iki veri setinde LR ile ilk sonuç (11. hafta çıktısı). Paralel olarak, kod gerektirmeyen rapor düzeltmeleri: Bölüm 1–3 (kaynak cümleleri, birinci şahıs, bölüm adları). | İkisi, kendi hattında |
+| Pt 14.12 | `deney.py` tohum döngüsü, `results.csv`, ortalama ± std (12. hafta çıktısı). | Furkan: betik. Yağızhan: testler ve inceleme. |
+| Sa 15.12 | Pilot: BIST, LR, doğru + (b5), iç test ve E (13. hafta çıktısı). **Asgari hedef tamam.** README, PR, karşılıklı inceleme. Rapor Bölüm 4 ve 5'e başlanır. | Furkan: pilot, README. Yağızhan: PR incelemesi. |
+| Ça 16.12 | Rapor: Bölüm 4–7, tablolar ve şekiller, referanslar. Yalnızca zaman kalırsa: McNemar ve walk-forward pilotu. | Furkan birleştirir, ikisi yazar |
 | Pe 17.12 | Biçim kontrol listesi (8.2), yazım denetimi, PDF, karşılıklı okuma | İkisi |
 | Cu 18.12 | Tampon. Yükleme en geç 20:00'de, Classroom'da açıp kontrol. | Bir kişi yükler |
 
@@ -199,7 +235,7 @@ README güncellenir: kurulum, veri indirme, `deney.py` komutları, çıktıları
 - Doğru kurulum, iki veri setinde LR ile.
 - Tohum döngüsü ve `results.csv`.
 - Pilot: doğru + (b5), raporlanan ve gerçek başarım.
-- 3.8'deki testler.
+- 3.8'deki testlerden bu dönem yazılacak olanlar (3.8'in sonundaki liste).
 
 Walk-forward, McNemar, simülasyon kodu ve diğer hatalı koşullar **yalnızca asgari hedef bittikten sonra** eklenir; yetişmezse bahara kalır ve raporda gelecek zamanla yazılır.
 
@@ -268,9 +304,9 @@ Bütün künyeler 11.12.2026'da **yayıncı sayfasından** kontrol edildi:
 
 1. **Tekrar üretilebilirlik.** `python src/deney.py --hepsi` tek komutla bütün sonuçları üretir. Aynı tohumlarla ikinci çalıştırma aynı `results.csv`'yi verir.
 2. **Sızıntısızlık denetimi.** 3.8'deki testlerin hepsi doğru kurulumda geçer ve hatalı kurulumlarda **beklenen yerde** başarısız olur. Bu, testlerin gerçekten hata yakaladığını gösterir.
-3. **Kapsam (PT teslim 1).** Her hata × 2 veri seti × 3 model için Δ_R, Δ_E ve yanılsama payı, 5 tohumla ortalama ± std ve E üzerinde %95 güven aralığıyla raporlanır.
+3. **Kapsam (PT teslim 1).** Her hata × 2 veri seti × 3 model için Δ_R, Δ_E, yanılsama payı ve net yanılsama payı 5 tohumla ortalama ± std olarak; M(·, E) ve Δ_E ayrıca %95 güven aralığıyla raporlanır.
 4. **Gerçekçilik kontrolü.** Doğru kurulumun BIST doğruluğu, **E ve iç test için yeniden hesaplanan** çoğunluk sınıfı referansıyla ve literatürdeki ≈%51 düzeyiyle [4] tutarlıdır. Gelişme raporundaki %52,0 değeri eski "son 500 gün" testine aitti, artık kullanılmaz. Doğru kurulumda E doğruluğu %60'ı aşarsa bu bir **sızıntı alarmı** sayılır ve incelenir.
-5. **Simülasyon (PT teslim 2).** Doğru kurulum, sızıntılı kurulum ve al-tut, E'de üç maliyet düzeyinde tek grafikte karşılaştırılır.
+5. **Simülasyon (PT teslim 2).** Doğru kurulum, sızıntılı kurulumlar ve al-tut üç maliyet düzeyinde karşılaştırılır; raporlanan (iç test) ve gerçek (E) getiri yan yana gösterilir.
 6. **Kontrol listesi (PT teslim 3).** Tek sayfa olur ve her maddesi projede ölçülen bir hataya ya da [1, 2]'ye dayanır.
 7. **Teslim.** Final raporu, depo ve sunum zamanında teslim edilir.
 
@@ -295,7 +331,8 @@ Bütün künyeler 11.12.2026'da **yayıncı sayfasından** kontrol edildi:
 ### 8.2 Biçim kontrol listesi (GD, teslimden önce tek tek işaretlenecek)
 
 - [ ] Kapaktaki tarih güncel; yönerge metinleri ve tırnaklar silinmiş, etiketler duruyor.
-- [ ] **Yedi bölüm adının tamamı** ve "Referanslar", şablonla harfi harfine aynı (büyük harf kullanımı dahil) ve 1–7 numaralı. Şablon (`ara_rapor.docx`) açılıp kontrol edilecek. Gelişme raporunda "Projenin amaçları", "Benzer çalışmalar", "metod", "Belirlenen iş zaman çizelgesi" ve "Proje yönetim şekli" yazıyordu. Hocanın e-postasında ise "Projenin Amaçları", "Benzer Çalışmalar", "Metot", "İş ve Zaman Çizelgesi" ve "Proje Yönetim Şekli" geçiyor.
+- [ ] **Yedi bölüm adının tamamı** ve "Referanslar", GD'deki şablon listesiyle harfi harfine aynı (büyük harf kullanımı dahil) ve 1–7 numaralı: "1 Genel Problem Tanımı ve Önemi", "2 Projenin Amaçları", "3 Benzer Çalışmalar", "4 Projenin Genel Kapsamı", "5 Kullanılan/Kullanılacak Metot ve Araçlar", "6 İş ve Zaman Çizelgesi ve Başarı Faktörleri", "7 Proje Yönetim Şekli", "Referanslar". Gelişme raporundaki küçük harfli ve farklı yazımlar ("metod", "Belirlenen iş zaman çizelgesi" vb.) bunlarla değiştirilir. Şablon (`ara_rapor.docx`) elde edilirse ayrıca açılıp karşılaştırılır.
+- [ ] Doğrudan alıntılar tırnak içinde ve kaynaklı (GD çalışma kuralı).
 - [ ] Geçmiş işler geçmiş zamanla, gelecek işler gelecek zamanla yazılmış. Tamamlanan iş "yapılacaktır" diye yazılmamış.
 - [ ] **Her tabloda** "Tablo N." başlığı tablonun üstünde. Gelişme raporundaki tabloların hiçbirinde yoktu.
 - [ ] Her şeklin başlığı altında. Metinde her tabloya ve şekle numarasıyla atıf var.
@@ -318,7 +355,7 @@ Bütün künyeler 11.12.2026'da **yayıncı sayfasından** kontrol edildi:
 | Tablo 2 | BIST 100 ilk inceleme ve keşif analizi | 4 |
 | Tablo 3 | Kredi kartı ilk inceleme ve keşif analizi | 4 |
 | Tablo 4 | Bölme düzeni: geliştirme, iç test ve dış test dönemlerinin boyutları | 4 |
-| Tablo 5 | Pilot sonuçları (ortalama ± std; iç test, dış test, walk-forward) | 4 |
+| Tablo 5 | Pilot sonuçları (ortalama ± std; iç test, dış test; walk-forward yetişirse) | 4 |
 | Tablo 6 | Kurulumlar ve her birinde değişen tek tasarım kararı | 5 |
 | Tablo 7 | Koşullara göre değişen rastgelelik kaynakları | 5 |
 | Tablo 8 | Model ayarları | 5 |
@@ -351,13 +388,15 @@ Her tablo ve şekle metinde numarasıyla atıf yapılır ("Tablo 4'te görüldü
 | # | Karar | Öneri |
 |---|---|---|
 | K1 | Dolandırıcılıkta E'nin büyüklüğü | Son %20 (75 dolandırıcılık) |
-| K2 | XGBoost ve RF'de tohumun etkili olması | `subsample` ve `colsample_bytree` 0,8 |
+| K2 | XGBoost'ta tohumun etkili olması (RF'de zaten etkili) | `subsample` ve `colsample_bytree` 0,8 |
 | K3 | Maliyetin uygulanışı | Alım ve satımda ayrı ayrı c (işlem yapılan gün başına 2c); "çift başına c" yorumu ek satırda; al-tut stratejisine de giriş ve çıkışta c |
 | K4 | (b)'nin E'deki değerlendirmesi | Canlı ortamda hesaplanabilen (t'de kesilmiş) merkezlenmiş ortalama, eğitim–kullanım uyumsuzluğu olarak adlandırılır. D içindeki (b) öznitelikleri D'nin sonunda kesilmiş seriden hesaplanır. |
-| K5 | (c)'de sentetik örneklerin zamanı | SMOTE doğru kurulumla aynı uzayda ve aynı ayarla (Time olmadan); sentetik örneğe en yakın gerçek dolandırıcılığın Time değeri atanır. Pipeline sırası her iki kurulumda SMOTE → Scaler. |
+| K5 | (c)'de sentetik örneklerin zamanı ve dolandırıcılıkta sıra | Bütün kurulumlarda sıra **Scaler → SMOTE → model**; ölçekleyici her zaman gerçek satırlara uydurulur. (c)'de SMOTE doğru kurulumla aynı (ölçeklenmiş, Time'sız) uzayda ve aynı ayarla çalışır; sentetik örneğe en yakın gerçek dolandırıcılığın Time değeri atanır. |
 | K6 | Pilot | BIST, LR, doğru kurulum + (b5); iç test ve E (asgari). McNemar ve walk-forward yalnızca zaman kalırsa. |
 | K7 | Gerçek başarımın ölçülmesi | İç eğitimle uydurulmuş model yeniden eğitilmeden E'ye uygulanır |
-| K8 | Çoklu tohumda McNemar | Tohumlar eşlenir; medyan p ve 5 tohumun kaçında anlamlı olduğu raporlanır |
+| K8 | Çoklu tohumda McNemar | Tohumlar eşlenir; medyan p ve 5 tohumun kaçında anlamlı olduğu raporlanır; kesin (binom) McNemar |
+| K9 | Kredi kartında Amount | `log(1 + Amount)`; bütün kurulumlarda aynı, sızıntısız (3.2, 3.9) |
+| K10 | Bölme sınırları | Tarihe bağlı; hatalı kurulumlar yalnızca satır düşürebilir, oranı yeniden hesaplamaz (3.1) |
 
 ---
 
@@ -397,3 +436,20 @@ Belge, ayrı bir uzman ajana (ML metodolojisi ve finansal ML hakemi rolünde) ü
 - Maliyetsiz ana sonuç ile duyarlılık analizinin birlikte verilmesi.
 
 Bu noktalar aynen korundu.
+
+### İkinci bağımsız inceleme (11.12.2026)
+
+Kütüphane davranışları sabit sürümlerle doğrulandıktan (3.9) sonra belge ikinci bir hakem ajana inceletildi. Benimsenen düzeltmeler:
+
+- Kritik: dolandırıcılıkta (d)'de iki kararın birden değişmesi. SMOTE → Scaler sırası, (d)'de ölçekleyicinin SMOTE'suz veriye uydurulmasını da değiştiriyordu. Sıra bütün kurulumlarda Scaler → SMOTE oldu (K5).
+- Önemli:
+  - Bölme sınırlarının tarihe bağlanması (K10).
+  - McNemar'da b + c = 0 durumu.
+  - Güven aralığının yalnızca E'de tanımlı ölçüler için ve eşleştirilmiş bootstrap ile verilmesi.
+  - Simülasyonun raporlanan (iç test) ve gerçek (E) olarak yan yana verilmesi.
+  - Pilot gerekçesinin düzeltilmesi.
+  - Asgari hedefteki testlerin bu dönem yazılacaklarla sınırlanması.
+  - Takvimin bir gün kaydırılması; kod gerektirmeyen rapor düzeltmelerinin 13.12'de başlaması.
+- Küçük: canlı hesap ve LR determinizmi testleri (9, 10), rastgelelik tablosuna (d)-dolandırıcılık ve "Hepsi" satırları, Tablo 5 notu, CSV şeması, bölüm adlarının tam listesi, tırnak kuralı, K2 ifadesi, medyan p'nin betimleyici olduğu.
+
+Benimsenmeyen: bahar haftalarına tarih yazılması. Bahar takvimi henüz açıklanmadığı için tarih uydurulmaz; haftalar takvim gelince tarihlendirilir.
