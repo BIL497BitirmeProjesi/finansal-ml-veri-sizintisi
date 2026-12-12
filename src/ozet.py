@@ -235,8 +235,9 @@ def sekil_raporlanan_gercek(olcu):
         if veri_adi == "bist":
             ax.set_ylim(0.4, 1.0)
             ax.axhline(0.5, color="grey", lw=0.6, ls=":")
-    axes[1].legend(fontsize=7, ncol=2, loc="upper left")
-    fig.tight_layout()
+    tut, ad = axes[0].get_legend_handles_labels()
+    fig.legend(tut, ad, loc="lower center", ncol=6, fontsize=8, frameon=False)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(SEKIL / "sekil6_raporlanan_gercek.png", dpi=200)
     plt.close(fig)
 
@@ -282,8 +283,9 @@ def sekil_simulasyon(sim):
         ax.set_title(MODEL_AD[model], fontsize=10)
     axes[0].set_ylabel("Toplam getiri")
     axes[0].yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
-    axes[2].legend(fontsize=6.5, loc="upper right")
-    fig.tight_layout()
+    tut, ad = axes[0].get_legend_handles_labels()
+    fig.legend(tut, ad, loc="lower center", ncol=7, fontsize=8, frameon=False)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.savefig(SEKIL / "sekil8_simulasyon.png", dpi=200)
     plt.close(fig)
 
