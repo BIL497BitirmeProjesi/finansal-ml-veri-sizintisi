@@ -197,7 +197,8 @@ src/
 tests/             3.8'deki denetimler
 results/results.csv   uzun biçim: veri, kurulum, pencere, model, tohum, degerlendirme(ic/E/wf_k),
                       metrikler, n_test, n_pozitif, n_sentetik_test, rastgelelik_kaynagi,
-                      maliyet, git_commit, zaman_damgasi
+                      git_commit, zaman_damgasi
+results/ozet/simulasyon.csv   maliyet düzeyine göre simülasyon (results.csv'deki tahminlerden)
 ```
 
 **Ortam.** Python 3.10 (`py -3.10 -m venv .venv`), `requirements.txt`'deki sabit sürümler. `pytest` dosyada yok; `pytest==9.2.0` olarak eklenir. Bu makinede ortam 11.12.2026'da kuruldu ve sürümler doğrulandı.

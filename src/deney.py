@@ -60,6 +60,12 @@ def satir(veri_adi, kurulum, model, tohum, degerlendirme, y, p, h, n_egitim, sur
     return s
 
 
+def _id(a) -> np.ndarray:
+    """Tarihler metin dizisi olarak saklanır (pickle gerektirmez)."""
+    a = np.asarray(a)
+    return a.astype(str) if a.dtype == object else a
+
+
 def calistir(veri_adi, kurulum, model, tohum, tahmin_yaz=True) -> list[dict]:
     t0 = time.time()
     h = kurulumlar.hazirla(veri_adi, kurulum, tohum)
@@ -69,8 +75,8 @@ def calistir(veri_adi, kurulum, model, tohum, tahmin_yaz=True) -> list[dict]:
     if tahmin_yaz:
         TAHMIN.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(TAHMIN / f"{veri_adi}__{kurulum}__{model}__{tohum}.npz",
-                            id_ic=h.id_ic, y_ic=h.y_ic, p_ic=p_ic.astype(np.float32),
-                            id_E=h.id_E, y_E=h.y_E, p_E=p_E.astype(np.float32))
+                            id_ic=_id(h.id_ic), y_ic=h.y_ic, p_ic=p_ic.astype(np.float32),
+                            id_E=_id(h.id_E), y_E=h.y_E, p_E=p_E.astype(np.float32))
     return [satir(veri_adi, kurulum, model, tohum, "ic", h.y_ic, p_ic, h, len(h.y_tr), sure),
             satir(veri_adi, kurulum, model, tohum, "E", h.y_E, p_E, h, len(h.y_tr), sure)]
 
