@@ -33,5 +33,5 @@ Thumbs.db
 desktop.ini
 ~$*
 
-# --- Deney tahminleri (büyük; ozet.py yeniden üretir) ---
+# --- Deney tahminleri (büyük; deney.py yeniden üretir) ---
 results/tahminler/

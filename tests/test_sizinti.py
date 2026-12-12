@@ -128,6 +128,11 @@ def test_5_ayni_tohum_ayni_sonuc(model):
         assert s1 == s2
 
 
+def test_5_xgb_is_parcacigi_sayisindan_bagimsiz():
+    """subsample < 1 iken XGBoost iş parçacığı sayısına göre farklı sonuç verir; tek iş parçacığı şart."""
+    assert model_kur("xgb", 0).get_params()["n_jobs"] == 1
+
+
 # ------------------------------------------------------------------ 6. (b) pencere aralıkları
 
 @pytest.mark.parametrize("n, aralik", [(5, (-2, 2)), (10, (-5, 4)), (20, (-10, 9))])

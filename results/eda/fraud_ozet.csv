@@ -5,6 +5,8 @@ veri türleri,float64: 30 sütun; Class: int64
 eksik değer (toplam),0
 tekrar eden satır,1081
 tekrar edenlerde dolandırıcılık,19
+son %20 testte olup ilk %80'de eşi olan satır,0
+rastgele iç testte olup eğitimde eşi olan satır (5 tohum ort.),255.2
 Amount==0 işlem (dolandırıcılık),1825 (27)
 dolandırıcılık sayısı,492
 dolandırıcılık oranı,0.00173

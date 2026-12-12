@@ -32,6 +32,8 @@ Finansal ML çalışmalarında sık yapılan dört tasarım hatasının model ba
 **Veri setleri:** BIST 100 (XU100.IS, yfinance, 03.10.2016 → 01.10.2026, 2.500 işlem günü) ve ULB Kredi Kartı Dolandırıcılığı (Kaggle).
 **Modeller:** Lojistik Regresyon, Random Forest, XGBoost; ayarlar önceden sabit, eşik 0,5. Her deney 5 tohumla (0–4) tekrarlanır.
 
+**Durum.** Güz döneminde altyapı kuruldu ve pilot deneyle sınandı ([`results/pilot/PILOT.md`](results/pilot/PILOT.md)). Bütün koşulların `results/` altındaki çıktıları ön sonuçtur; değerlendirilmesi bahar döneminde yapılacaktır.
+
 Ayrıntılı tasarım ve kararlar: [`docs/yol_haritasi.md`](docs/yol_haritasi.md).
 
 ## Klasör yapısı
@@ -51,8 +53,9 @@ src/            deney kodu
   simulasyon.py   maliyet parametreli al-sat simülasyonu
   deney.py        tek komutla bütün deneyler → results/results.csv
   ozet.py         tablolar, istatistikler, şekiller → results/ozet/, results/sekiller/
+  pilot.py        pilot deney (BIST, LR, doğru + b5/b10/b20) → results/pilot/
 tests/          sızıntı denetimleri (pytest)
-results/        eda/, results.csv, ozet/ (tablolar ve OZET.md), sekiller/
+results/        eda/, pilot/ (PILOT.md), results.csv, ozet/ (tablolar ve OZET.md), sekiller/
 docs/           öneri formu, raporlar, literatür notları
 ```
 
@@ -76,8 +79,9 @@ python src/veri_indir.py fraud    # data/raw/creditcard.csv dosyasını doğrula
 python src/eda.py                 # results/eda/ altına veri keşfi tablolarını ve grafiklerini yazar
 
 python -m pytest -q tests         # sızıntı denetimleri
-python src/deney.py --hepsi       # bütün deneyler (12 çekirdekte yaklaşık 2 saat; RF kredi kartında yavaş)
+python src/deney.py --hepsi       # bütün deneyler (12 çekirdekte yaklaşık 2 saat; RF kredi kartında yavaş, XGBoost tek iş parçacığıyla çalışır)
 python src/ozet.py                # results/ozet/ ve results/sekiller/ altına tablo, istatistik ve şekiller
+python src/pilot.py               # results/pilot/ altına pilot deneyin tabloları ve şekilleri
 ```
 
 Tek bir koşul için örnek: `python src/deney.py --veri bist --model lr --kurulum dogru b5 --tohum 0 1 2 3 4`.
@@ -97,4 +101,4 @@ Aynı veri analizi `notebooks/01_veri_inceleme.ipynb` defterinde çıktılarıyl
 |---|---|
 | Öneri formu | 27 Ekim 2026 (26 Ekim'de teslim edildi, `docs/oneri_formu/`) |
 | Gelişme raporu | 20 Kasım 2026 (`docs/raporlar/BIL497_Gonderim2_Can_Topcu.pdf`) |
-| Dönem sonu raporu | 18 Aralık 2026 |
+| Dönem sonu raporu | 18 Aralık 2026 (`docs/raporlar/BIL497_Gonderim3_Can_Topcu.pdf`) |

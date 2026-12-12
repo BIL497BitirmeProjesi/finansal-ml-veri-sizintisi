@@ -190,7 +190,7 @@ def sekil_bolme():
     _, _, _, b = kurulumlar.bist_temel()
     g = b.gecerli
     _, _, zaman, bf = kurulumlar.fraud_temel()
-    fig, axes = plt.subplots(2, 1, figsize=(10, 3.4))
+    fig, axes = plt.subplots(2, 1, figsize=(8.5, 3.6))
     for ax, baslik, parcalar in [
         (axes[0], "BIST 100 (işlem günü)", [
             ("İç eğitim", 0, b.ic_egitim[-1] + 1, "#4C72B0"),
@@ -204,11 +204,12 @@ def sekil_bolme():
         for ad, bas, son, renk in parcalar:
             ax.barh(0, son - bas, left=bas, color=renk, height=0.6)
             ax.text((bas + son) / 2, 0, f"{ad}\n{son - bas:,}".replace(",", "."), ha="center", va="center",
-                    color="white", fontsize=8)
-        ax.set_xlim(0, toplam); ax.set_yticks([]); ax.set_title(baslik, fontsize=9, loc="left")
+                    color="white", fontsize=10)
+        ax.xaxis.set_major_formatter(lambda v, _: f"{v:,.0f}".replace(",", "."))
+        ax.set_xlim(0, toplam); ax.set_yticks([]); ax.set_title(baslik, fontsize=10, loc="left")
         ax.spines[["top", "right", "left"]].set_visible(False)
-    axes[0].text(1.0, -0.55, f"Purge: {g[b.ic_test[0] - 1].date()} ve {g[b.E[0] - 1].date()} (1'er gün)",
-                 transform=axes[0].transAxes, ha="right", fontsize=7)
+    axes[0].text(1.0, 1.08, f"Purge: {g[b.ic_test[0] - 1]:%d.%m.%Y} ve {g[b.E[0] - 1]:%d.%m.%Y} (1'er gün)",
+                 transform=axes[0].transAxes, ha="right", fontsize=9)
     fig.tight_layout()
     fig.savefig(SEKIL / "sekil5_bolme.png", dpi=200)
     plt.close(fig)

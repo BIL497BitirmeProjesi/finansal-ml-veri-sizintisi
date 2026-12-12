@@ -1,5 +1,7 @@
 # Yol haritası: dönem sonu raporu (18.12.2026) ve bahar dönemi
 
+> **Durum (12.12.2026):** Tasarım kararlarının (K1–K10) tamamı kodda uygulandı. Dönem sonu raporunda yalnızca pilot deney değerlendirilir: BIST 100, Lojistik Regresyon, doğru kurulum ve (b) hatası (5, 10 ve 20 gün). Bütün koşulların `results/` altındaki çıktıları ön sonuçtur; değerlendirilmesi bahar dönemine bırakıldı. 5.1 ve 5.3 güncellendi, 5.2 arşivdir.
+
 Hazırlanma: 11.12.2026. Bu belge üç kaynağı tek planda birleştirir ve aralarındaki çelişkileri çözer:
 
 | Kısaltma | Kaynak | Bağlayıcılık |
@@ -99,7 +101,9 @@ Hiperparametreler önceden sabitlenir, test verisine bakılarak ayar yapılmaz v
 
 - **LR:** `max_iter=1000`, `C=1.0`
 - **RF:** `n_estimators=300`, `random_state=tohum`
-- **XGBoost:** `n_estimators=300`, `max_depth=4`, `learning_rate=0.1`, `subsample=0.8`, `colsample_bytree=0.8`, `tree_method="hist"`, CPU, `random_state=tohum`
+- **XGBoost:** `n_estimators=300`, `max_depth=4`, `learning_rate=0.1`, `subsample=0.8`, `colsample_bytree=0.8`, `tree_method="hist"`, CPU, `random_state=tohum`, `n_jobs=1`
+
+> Not (12.12.2026): `subsample < 1` iken XGBoost'un satır örneklemesi iş parçacığı sayısına bağlıdır. `n_jobs=-1` ile 12 ve 32 iş parçacıklı iki bilgisayarda aynı tohum farklı sonuç verdi (BIST'te en çok 4,8 puan). `n_jobs=1` sabitlendi ve XGBoost sonuçları yeniden üretildi. LR ve RF sonuçları iki bilgisayarda da aynıdır.
 
 > Not: `subsample` ve `colsample_bytree` için 0,8, gradyan artırmada yaygın kullanılan bir ön ayardır ve sonuçlara bakılmadan, önceden sabitlenmiştir. Raporda bu şekilde gerekçelendirilir. Rastgelelik tablosunda (3.5) şu da yazılır: varsayılan ayarlar (1,0) kullanılsaydı XGBoost'ta tohum hiçbir şeyi değiştirmez ve std = 0 çıkardı.
 
@@ -130,7 +134,7 @@ Hiperparametreler önceden sabitlenir, test verisine bakılarak ayar yapılmaz v
 | (d) (dolandırıcılık) | Sabit | SMOTE üzerinden değişir | Tohumla değişir | Tohumla değişir |
 | Hepsi | **Tohumla değişir** ((a) içerdiği için) | Bölme (ve dolandırıcılıkta SMOTE) üzerinden | Bölme ve model | Tohumla değişir (dolandırıcılık) |
 
-- Bahar döneminde bu tablo CSV'nin `rastgelelik_kaynagi` sütunundan otomatik üretilir. Bu dönem kod yalnızca doğru kurulumu ve (b5)'i çalıştırdığı için rapordaki Tablo 7 elle yazılır ve doğru ile (b5) satırları pilot sonuçlarıyla (LR std = 0) doğrulanır.
+- Bu bilgi `results.csv`'de `rastgelelik_kaynagi` sütununda tutulur. Dönem sonu raporundaki Tablo 11 bu sütunla karşılaştırılarak yazıldı; BIST satırı pilot sonuçlarıyla (LR std = 0) doğrulandı.
 - Bahar için ek bir ayrıştırma yapılır: (a)'da bölme tohumu sabit tutulup model tohumu değiştirilir, sonra tersi yapılır.
 
 ### 3.6 Walk-forward (GB 2)
@@ -160,7 +164,7 @@ Hiperparametreler önceden sabitlenir, test verisine bakılarak ayar yapılmaz v
 9. (b)'nin canlı hesabı: seri t'de kesildiğinde değer son 3 / 6 / 11 günün ortalaması.
 10. BIST'te LR iki farklı tohumla özdeş tahmin veriyor (std = 0'ın kaynağı); Pipeline'da SMOTE `predict` sırasında çalışmıyor.
 
-**Bu dönem yazılacaklar:** 1, 2, 3, 5, 6, 7, 9 ve 10. maddeler, doğru kurulum ve (b5) için; 4. madde doğru kurulum ve (b5) için. 4. maddenin diğer kurulumları ve 8. madde, o kurulumlar yazıldığında (bahar).
+**Durum (12.12.2026):** On maddenin tamamı yazıldı (`tests/test_sizinti.py`, 38 test) ve geçiyor.
 
 ### 3.9 Kütüphane davranışlarının doğrulanması (11.12.2026)
 
@@ -211,15 +215,17 @@ README güncellenir: kurulum, veri indirme, `deney.py` komutları, çıktıları
 
 ### 5.1 Güz dönemi durumu (GD takvimi)
 
-| Hafta | GD'nin istediği | Durum (11.12.2026) | 18.12.2026'ya kadar yapılacak |
-|---|---|---|---|
-| 5–10 | Depo, görev dağılımı, literatür, veri, EDA, gelişme raporu | Tamam | – |
-| 11 | Kronolojik bölme, ön işleme yalnızca eğitimde (Pipeline), tek modelle ilk sonuç | **Yok** | `veri`, `ozellikler`, `bolme`, `kurulumlar(dogru)`, D/E ayrımı. BIST ve dolandırıcılıkta LR ile ilk sonuç. |
-| 12 | Tek komutla çalışan betik: tohumlar, ortalama ± std, CSV | **Yok** | `deney.py` (tohum döngüsü), `results.csv`, ortalama ± std özeti, rastgelelik tablosu. Bu dönem yalnızca doğru kurulum ve (b5) çalışır durumda olur; diğer hatalı koşullar bahara kalır. |
-| 13 | Pilot (1 veri, 1 model, 1 koşul); bahar planı; başarı ölçütleri; rapora başlama | **Yok** | Pilot: **BIST, LR**, doğru kurulum ve karşılaştırma için tek hatalı koşul **(b5)**, 5 tohum. (b5) seçildi çünkü GB 3'ün doğrudan konusu olan hatadır ve iç testi ortak tarihlere indirgenince (yalnızca 2 gün kısalır) doğru kurulumla doğrudan karşılaştırılabilir; E zaten ortaktır. Böylece GB 1'in raporlanan ve gerçek başarım ayrımı ile GB 2'deki LR std = 0 aynı pilotta sayıyla gösterilir. McNemar yetişirse eklenir (K6). Takvimin "1 koşul" ifadesi, değerlendirilen hatalı koşulun sayısı olarak yorumlanır; doğru kurulum her karşılaştırmanın referansıdır. Bahar planı ve ölçütler 5.3 ve 7'de. |
-| 14 | Dönem sonu raporu, 18.12.2026 23:59 | – | 8. bölüm |
+| Hafta | GD'nin istediği | Durum (12.12.2026) |
+|---|---|---|
+| 5–10 | Depo, görev dağılımı, literatür, veri, EDA, gelişme raporu | Tamam |
+| 11 | Kronolojik bölme, ön işleme yalnızca eğitimde (Pipeline), tek modelle ilk sonuç | Tamam, gecikmeli (12.12.2026) |
+| 12 | Tek komutla çalışan betik: tohumlar, ortalama ± std, CSV | Tamam, gecikmeli (12.12.2026): `deney.py`, `ozet.py`, `results.csv` |
+| 13 | Pilot (1 veri, 1 model, 1 koşul); bahar planı; başarı ölçütleri; rapora başlama | Tamam (12.12.2026): `pilot.py`, `results/pilot/PILOT.md`. Pilotun tek hata türü (b)'dir; GB 3 gereği 5, 10 ve 20 günlük pencereler ayrı ayrı verilir. |
+| 14 | Dönem sonu raporu, 18.12.2026 23:59 | `docs/raporlar/BIL497_Gonderim3_Can_Topcu.pdf` |
 
-### 5.2 Bu haftanın günlük planı
+### 5.2 Günlük plan (arşiv, 11.12.2026)
+
+İşler planlanandan erken, 12.12.2026'da bitti. Plan kayıt için bırakıldı.
 
 | Gün | İş | Sorumlu |
 |---|---|---|
@@ -242,23 +248,23 @@ Walk-forward, McNemar, simülasyon kodu ve diğer hatalı koşullar **yalnızca 
 
 ### 5.3 Bahar dönemi (BIL498) hafta hafta plan
 
-Haftalar bahar takvimine göre tarihlendirilecek.
+Dönem sonu raporundaki Tablo 14 ile aynıdır. Altyapı bütün koşulları çalıştırabildiği için bahar dönemi denetime, ek analizlere ve yorumlamaya ayrılır. Haftalar bahar takvimi açıklandığında tarihlendirilir.
 
 | Hafta | İş | Çıktı |
 |---|---|---|
-| 1 | Güz geri bildirimlerinin işlenmesi; altyapının bütün koşullarda tam veriyle çalıştırılması | Tam `results.csv` (ilk sürüm) |
-| 2 | (a) her iki veri setinde: Δ_R, Δ_E, yanılsama payı; bölme ve model tohumu ayrıştırması | Tablo + grafik |
-| 3 | (b5/b10/b20/b-hepsi): pencereye göre etki, canlı hesapla E değerlendirmesi | Pencere–etki grafiği |
-| 4 | (c): test kümesine giren sentetik örnek sayısı, Δ_R ve Δ_E | Tablo |
-| 5 | (d): LR ve ağaç modelleri karşılaştırması (kontrol bulgusu) | Tablo |
-| 6 | "Hepsi birlikte" kurulumları; etkileşim analizi (toplam ve tek tek etkilerin toplamı) | Tablo |
-| 7 | Walk-forward (BIST 4 blok, dolandırıcılık 3 blok); zamana bağlı değişkenlik | Grafik |
-| 8 | İstatistik: blok bootstrap güven aralıkları, McNemar (yalnızca geçerli çiftler), Holm | Anlamlılık tablosu |
-| 9 | Alım-satım simülasyonu: E'de doğru, sızıntılı ve al-tut; maliyet 0, %0,1, %0,2 | PT teslim grafiği |
-| 10 | Kredi kartı verisindeki tekrar eden 1.081 satırın sızıntı etkisi (gelişme raporunda taahhüt edildi; sınırı aşan tekrar sayısı güzde sayıldı) | Ek analiz |
-| 11 | Tek sayfalık kontrol listesi; tarih çakışması betiğinin bağımsız sürümü | PT teslim |
+| 1 | Dönem sonu raporuna verilen geri bildirimin işlenmesi, planın tarihlendirilmesi | Güncel plan |
+| 2 | Bütün koşulların temiz ortamda yeniden çalıştırılması ve güz çıktılarıyla karşılaştırılması | Kesinleşmiş `results.csv` |
+| 3 | (a): bölme tohumu ile model tohumunun etkisinin ayrıştırılması | Tablo |
+| 4 | (a): iki veri setinde değerlendirme, eğitim verisinin güncelliğinin etkisi | Tablo + grafik |
+| 5 | (b): pencere etkisinin RF ve XGBoost'ta değerlendirilmesi | Grafik |
+| 6 | (c): iç teste giren sentetik örneklerin payı ve etkisi | Tablo |
+| 7 | (d) ve "hepsi birlikte": etkileşim analizi | Tablo |
+| 8 | Kredi kartındaki 1.081 tekrar eden satırın etkisi | Ek analiz |
+| 9 | İstatistik: güven aralıkları, McNemar, Holm düzeltmesi | Anlamlılık tablosu |
+| 10 | Alım-satım simülasyonunun bütün kurulum ve modellerde değerlendirilmesi | Grafik |
+| 11 | Tek sayfalık kontrol listesi (10–12 madde) | PT teslim |
 | 12 | Final raporu taslağı | Taslak |
-| 13 | Final raporu, depo düzeni, tekrar üretilebilirlik denetimi (temiz ortamda) | Son sürüm |
+| 13 | Final raporu, depo düzeni | Final raporu |
 | 14 | Sunum | Sunum |
 
 ---
@@ -384,7 +390,7 @@ Her tablo ve şekle metinde numarasıyla atıf yapılır ("Tablo 4'te görüldü
 
 ---
 
-## 10. Onay bekleyen kararlar
+## 10. Kararlar (uygulandı)
 
 | # | Karar | Öneri |
 |---|---|---|
@@ -393,7 +399,7 @@ Her tablo ve şekle metinde numarasıyla atıf yapılır ("Tablo 4'te görüldü
 | K3 | Maliyetin uygulanışı | Alım ve satımda ayrı ayrı c (işlem yapılan gün başına 2c); "çift başına c" yorumu ek satırda; al-tut stratejisine de giriş ve çıkışta c |
 | K4 | (b)'nin E'deki değerlendirmesi | Canlı ortamda hesaplanabilen (t'de kesilmiş) merkezlenmiş ortalama, eğitim–kullanım uyumsuzluğu olarak adlandırılır. D içindeki (b) öznitelikleri D'nin sonunda kesilmiş seriden hesaplanır. |
 | K5 | (c)'de sentetik örneklerin zamanı ve dolandırıcılıkta sıra | Bütün kurulumlarda sıra **Scaler → SMOTE → model**; ölçekleyici her zaman gerçek satırlara uydurulur. (c)'de SMOTE doğru kurulumla aynı (ölçeklenmiş, Time'sız) uzayda ve aynı ayarla çalışır; sentetik örneğe en yakın gerçek dolandırıcılığın Time değeri atanır. |
-| K6 | Pilot | BIST, LR, doğru kurulum + (b5); iç test ve E (asgari). McNemar ve walk-forward yalnızca zaman kalırsa. |
+| K6 | Pilot | BIST, LR, doğru kurulum + (b) hatası (b5, b10, b20); iç test ve E; McNemar, walk-forward ve maliyet duyarlılığıyla |
 | K7 | Gerçek başarımın ölçülmesi | İç eğitimle uydurulmuş model yeniden eğitilmeden E'ye uygulanır |
 | K8 | Çoklu tohumda McNemar | Tohumlar eşlenir; medyan p ve 5 tohumun kaçında anlamlı olduğu raporlanır; kesin (binom) McNemar |
 | K9 | Kredi kartında Amount | `log(1 + Amount)`; bütün kurulumlarda aynı, sızıntısız (3.2, 3.9) |

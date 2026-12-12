@@ -7,7 +7,9 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
+from sklearn.model_selection import train_test_split
 
 KOK = Path(__file__).resolve().parents[1]
 CIKTI = KOK / "results" / "eda"
@@ -21,6 +23,16 @@ def _tarih(t) -> str:
 
 def _turler(df: pd.DataFrame) -> str:
     return "; ".join(f"{t}: {', '.join(s)}" for t, s in df.columns.groupby(df.dtypes.astype(str)).items())
+
+
+def _rastgele_bolmede_eslesen(df: pd.DataFrame, D: int, tohumlar=range(5)) -> float:
+    """D içinde katmanlı rastgele %80/%20 bölmede, birebir eşi eğitimde kalan iç test satırı (ortalama)."""
+    grup = df.iloc[:D].groupby(list(df.columns), sort=False).ngroup().to_numpy()
+    sayilar = []
+    for t in tohumlar:
+        egitim, test = train_test_split(np.arange(D), test_size=0.2, random_state=t, stratify=df["Class"].iloc[:D])
+        sayilar.append(np.isin(grup[test], grup[egitim]).sum())
+    return float(np.mean(sayilar))
 
 
 def bist_eda(yol=KOK / "data" / "raw" / "xu100.csv") -> pd.DataFrame:
@@ -70,8 +82,9 @@ def bist_eda(yol=KOK / "data" / "raw" / "xu100.csv") -> pd.DataFrame:
     sayilar = yon.value_counts().reindex([False, True], fill_value=0)
     fig, ax = plt.subplots(figsize=(4, 4))
     cubuk = ax.bar(["Düşüş/aynı", "Yükseliş"], sayilar.values, color=["#c0504d", "#4f81bd"])
-    ax.bar_label(cubuk, labels=[f"{n} (%{100 * n / len(yon):.1f})" for n in sayilar.values])
-    ax.set_title(f"Ertesi gün yönü ({len(yon)} gün)")
+    ax.bar_label(cubuk, labels=[f"{n:,} (%{100 * n / len(yon):.1f})".translate(str.maketrans(",.", ".,"))
+                                  for n in sayilar.values])
+    ax.set_title(f"Ertesi gün yönü ({len(yon):,} gün)".replace(",", "."))
     fig.tight_layout()
     fig.savefig(CIKTI / "bist_yon.png", dpi=150)
     plt.close(fig)
@@ -90,6 +103,8 @@ def fraud_eda(yol=KOK / "data" / "raw" / "creditcard.csv") -> pd.DataFrame:
         "eksik değer (toplam)": int(df.isna().sum().sum()),
         "tekrar eden satır": int(tekrar.sum()),
         "tekrar edenlerde dolandırıcılık": int(df.loc[tekrar, "Class"].sum()),
+        "son %20 testte olup ilk %80'de eşi olan satır": int(tekrar.iloc[kesim:].sum() - test.duplicated().sum()),
+        "rastgele iç testte olup eğitimde eşi olan satır (5 tohum ort.)": _rastgele_bolmede_eslesen(df, kesim),
         "Amount==0 işlem (dolandırıcılık)": f"{int((df['Amount'] == 0).sum())} ({int(df.loc[df['Amount'] == 0, 'Class'].sum())})",
         "dolandırıcılık sayısı": int(df["Class"].sum()),
         "dolandırıcılık oranı": round(float(df["Class"].mean()), 5),
