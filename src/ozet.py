@@ -218,7 +218,9 @@ def sekil_bolme():
 
 
 def sekil_raporlanan_gercek(olcu):
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+    y_E = tahmin_oku("bist", "dogru", "lr", 0)["y_E"]
+    referans_E = max(y_E.mean(), 1 - y_E.mean())
+    fig, axes = plt.subplots(1, 2, figsize=(9.5, 4.2))
     for ax, (veri_adi, m) in zip(axes, [("bist", "dogruluk"), ("fraud", "f1")]):
         t = olcu[(olcu["veri"] == veri_adi) & (olcu["metrik"] == m)]
         kosullar = list(kurulumlar.KURULUMLAR[veri_adi])
@@ -236,11 +238,12 @@ def sekil_raporlanan_gercek(olcu):
         ax.set_ylabel("Doğruluk" if m == "dogruluk" else "F1")
         ax.set_title("BIST 100" if veri_adi == "bist" else "Kredi kartı", fontsize=10)
         if veri_adi == "bist":
-            ax.set_ylim(0.4, 1.0)
-            ax.axhline(0.5, color="grey", lw=0.6, ls=":")
+            ax.axhline(referans_E, color="k", lw=1, ls="--", label="Çoğunluk sınıfı referansı (E)")
+        ax.set_ylim(0, 1.04)
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.1f}".replace(".", ",")))
     tut, ad = axes[0].get_legend_handles_labels()
-    fig.legend(tut, ad, loc="lower center", ncol=6, fontsize=8, frameon=False)
-    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.legend(tut, ad, loc="lower center", ncol=4, fontsize=8.5, frameon=False)
+    fig.tight_layout(rect=(0, 0.11, 1, 1))
     fig.savefig(SEKIL / "sekil6_raporlanan_gercek.png", dpi=200)
     plt.close(fig)
 
@@ -282,7 +285,7 @@ def sekil_simulasyon(sim):
             ax.axhline(0, color="grey", lw=0.6)
             ax.set_title(f"{MODEL_AD[model]}: {ad}", fontsize=10)
             ax.set_xticks(x, [AD[k] for k in kosullar], rotation=30, ha="right", fontsize=8)
-            ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"%{100 * v:,.0f}".replace(",", ".")))
+            ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: ("−" if v < -1e-9 else "") + f"%{100 * abs(v):,.0f}".replace(",", ".")))
         axes[satir][0].set_ylabel("Toplam getiri")
     tut, ad = axes[0][0].get_legend_handles_labels()
     fig.legend(tut, ad, loc="lower center", ncol=4, fontsize=9, frameon=False)

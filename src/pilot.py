@@ -138,11 +138,10 @@ def sekil_maliyet(m: pd.DataFrame):
                             ha="center", va="bottom" if vi >= 0 else "top", fontsize=7.5, color="#333333",
                             bbox=dict(facecolor="white", edgecolor="none", pad=0.6), zorder=5)
         al_tut = 100 * s[(s["degerlendirme"] == deg) & (s["maliyet"] == 0) & (s["kurulum"] == "dogru")]["al_tut_getiri"].iloc[0]
-        ax.axhline(al_tut, color="#555555", lw=1, ls="--")
-        ax.text(len(KOSULLAR) - 0.5, al_tut + (1.5 if deg == "E" else 15), f"al-tut: %{tr(al_tut)}", ha="right", fontsize=8,
-                color="#333333", bbox=dict(facecolor="white", edgecolor="none", pad=0.6), zorder=6)
+        cizgi = ax.axhline(al_tut, color="#555555", lw=1, ls="--", label=f"Al-tut, maliyetsiz (%{tr(al_tut)})")
         if deg == "E":
             ax.set_ylim(-70, 25)
+            ax.legend(handles=[cizgi], fontsize=8.5, frameon=False, loc="upper right")
         else:
             ax.set_ylim(-170, 1180)
         ax.axhline(0, color="#777777", lw=0.8)

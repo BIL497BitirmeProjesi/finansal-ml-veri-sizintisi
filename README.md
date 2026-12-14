@@ -30,9 +30,9 @@ Finansal ML çalışmalarında sık yapılan dört tasarım hatasının model ba
 - **Gerçek başarım:** aynı modelin, yeniden eğitilmeden E'de gösterdiği başarım.
 
 **Veri setleri:** BIST 100 (XU100.IS, yfinance, 03.10.2016 → 01.10.2026, 2.500 işlem günü) ve ULB Kredi Kartı Dolandırıcılığı (Kaggle).
-**Modeller:** Lojistik Regresyon, Random Forest, XGBoost; ayarlar önceden sabit, eşik 0,5. Her deney 5 tohumla (0–4) tekrarlanır.
+**Modeller:** Lojistik Regresyon, Random Forest, XGBoost; ayarlar önceden sabit, eşik 0,5. XGBoost tek iş parçacığıyla çalıştırılır, çünkü satır örneklemesi iş parçacığı sayısına göre değişir. Her deney 5 tohumla (0–4) tekrarlanır.
 
-**Durum.** Güz döneminde altyapı kuruldu ve pilot deneyle sınandı ([`results/pilot/PILOT.md`](results/pilot/PILOT.md)). Bütün koşulların `results/` altındaki çıktıları ön sonuçtur; değerlendirilmesi bahar döneminde yapılacaktır.
+**Durum.** Güz döneminde altyapı kuruldu ve pilot deneyle sınandı ([`results/pilot/PILOT.md`](results/pilot/PILOT.md)). Ardından bütün koşullar çalıştırıldı; [`results/ozet/OZET.md`](results/ozet/OZET.md) altındaki değerler ön sonuçtur ve bahar döneminde sağlamlık analizleriyle doğrulanacaktır.
 
 Ayrıntılı tasarım ve kararlar: [`docs/yol_haritasi.md`](docs/yol_haritasi.md).
 
@@ -79,7 +79,7 @@ python src/veri_indir.py fraud    # data/raw/creditcard.csv dosyasını doğrula
 python src/eda.py                 # results/eda/ altına veri keşfi tablolarını ve grafiklerini yazar
 
 python -m pytest -q tests         # sızıntı denetimleri
-python src/deney.py --hepsi       # bütün deneyler (12 çekirdekte yaklaşık 2 saat; RF kredi kartında yavaş, XGBoost tek iş parçacığıyla çalışır)
+python src/deney.py --hepsi       # bütün deneyler (12 çekirdekte yaklaşık 1,5 saat, 32 iş parçacığında yaklaşık yarım saat; en uzun süren RF'nin kredi kartı koşuları)
 python src/ozet.py                # results/ozet/ ve results/sekiller/ altına tablo, istatistik ve şekiller
 python src/pilot.py               # results/pilot/ altına pilot deneyin tabloları ve şekilleri
 ```
