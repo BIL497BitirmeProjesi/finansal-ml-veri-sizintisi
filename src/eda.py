@@ -1,7 +1,8 @@
-"""Veri keşif analizi (gelişme raporu Bölüm 4). Çıktılar results/eda/ altına yazılır.
+"""Veri keşif analizi (rapor Bölüm 4). Çıktılar results/eda/ altına yazılır.
 
 Kullanım: python src/eda.py [bist|fraud|hepsi]   (önce: python src/veri_indir.py bist / fraud)
 """
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -9,12 +10,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import train_test_split
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import veri  # noqa: E402
+from bolme import rastgele_bolme  # noqa: E402
 
 KOK = Path(__file__).resolve().parents[1]
 CIKTI = KOK / "results" / "eda"
 CIKTI.mkdir(parents=True, exist_ok=True)
-TEST_ORANI = 0.2  # kronolojik %80/%20 bölme
 
 
 def _tarih(t) -> str:
@@ -25,14 +28,25 @@ def _turler(df: pd.DataFrame) -> str:
     return "; ".join(f"{t}: {', '.join(s)}" for t, s in df.columns.groupby(df.dtypes.astype(str)).items())
 
 
-def _rastgele_bolmede_eslesen(df: pd.DataFrame, D: int, tohumlar=range(5)) -> float:
-    """D içinde katmanlı rastgele %80/%20 bölmede, birebir eşi eğitimde kalan iç test satırı (ortalama)."""
-    grup = df.iloc[:D].groupby(list(df.columns), sort=False).ngroup().to_numpy()
-    sayilar = []
-    for t in tohumlar:
-        egitim, test = train_test_split(np.arange(D), test_size=0.2, random_state=t, stratify=df["Class"].iloc[:D])
-        sayilar.append(np.isin(grup[test], grup[egitim]).sum())
-    return float(np.mean(sayilar))
+def _tekrarlar(df: pd.DataFrame, b: veri.Bolme) -> dict:
+    """Bölme sınırını aşan tekrar eden satırlar. Tam tekrarlar Time dahil, öznitelik tekrarları Time hariçtir."""
+    bolum = np.zeros(len(df), dtype=int)
+    bolum[b.ic_test], bolum[b.E] = 1, 2
+    sonuc = {}
+    for ad, sutun in (("tam tekrar", list(df.columns)),
+                      ("Time dışında özdeş satır", [c for c in df.columns if c != "Time"])):
+        grup = df.groupby(sutun, sort=False).ngroup().to_numpy()
+        asan = pd.Series(bolum).groupby(grup).nunique()
+        E_esli = b.E[np.isin(grup[b.E], grup[b.D])]
+        sonuc[f"{ad}: kronolojik sınırı aşan grup"] = int((asan > 1).sum())
+        sonuc[f"{ad}: E'de olup D'de eşi olan satır (dolandırıcılık)"] = f"{len(E_esli)} ({int(df['Class'].iloc[E_esli].sum())})"
+        if ad == "tam tekrar":
+            sayi = []
+            for t in range(5):
+                egitim, test = rastgele_bolme(b.D, t, y=df["Class"].to_numpy()[b.D])
+                sayi.append(np.isin(grup[test], grup[egitim]).sum())
+            sonuc[f"{ad}: rastgele iç testte olup eğitimde eşi olan satır (5 tohum ort.)"] = float(np.mean(sayi))
+    return sonuc
 
 
 def bist_eda(yol=KOK / "data" / "raw" / "xu100.csv") -> pd.DataFrame:
@@ -60,10 +74,13 @@ def bist_eda(yol=KOK / "data" / "raw" / "xu100.csv") -> pd.DataFrame:
     for gun in ("2020-07-24", "2020-07-27", "2020-07-28"):
         if pd.Timestamp(gun) in kapanis.index:
             ozet[f"kapanış {_tarih(gun)}"] = round(float(kapanis[gun]), 2)
-    kesim = int(len(yon) * (1 - TEST_ORANI))
-    test = yon.iloc[kesim:]
-    ozet["kronolojik test (gün)"] = f"{len(test)} ({_tarih(test.index[0])} – {_tarih(test.index[-1])})"
-    ozet["testte yükseliş oranı"] = round(float(test.mean()), 4)
+    # Deneylerdeki dönemler (yol haritası Bölüm 2): 20 günlük ortalama nedeniyle ilk 19 gün düşer
+    gecerli = yon.index[max(veri.SMA_PENCERELER) - 1:]
+    b = veri.bist_bolme(gecerli)
+    for ad, konum in (("iç eğitim", b.ic_egitim), ("iç test", b.ic_test), ("dış test E", b.E)):
+        gunler = gecerli[konum]
+        ozet[f"{ad} (gün; yükseliş oranı)"] = (f"{len(gunler)} ({_tarih(gunler[0])} – {_tarih(gunler[-1])}; "
+                                               f"{yon.loc[gunler].mean():.4f})")
     tablo = pd.Series(ozet, name="değer").astype(str).to_frame()
     tablo.to_csv(CIKTI / "bist_ozet.csv")
 
@@ -93,8 +110,7 @@ def bist_eda(yol=KOK / "data" / "raw" / "xu100.csv") -> pd.DataFrame:
 
 def fraud_eda(yol=KOK / "data" / "raw" / "creditcard.csv") -> pd.DataFrame:
     df = pd.read_csv(yol).sort_values("Time", kind="stable").reset_index(drop=True)
-    kesim = int(len(df) * (1 - TEST_ORANI))
-    test = df.iloc[kesim:]
+    b = veri.fraud_bolme(len(df))
     tekrar = df.duplicated()
     ozet = {
         "satır": len(df),
@@ -103,16 +119,15 @@ def fraud_eda(yol=KOK / "data" / "raw" / "creditcard.csv") -> pd.DataFrame:
         "eksik değer (toplam)": int(df.isna().sum().sum()),
         "tekrar eden satır": int(tekrar.sum()),
         "tekrar edenlerde dolandırıcılık": int(df.loc[tekrar, "Class"].sum()),
-        "son %20 testte olup ilk %80'de eşi olan satır": int(tekrar.iloc[kesim:].sum() - test.duplicated().sum()),
-        "rastgele iç testte olup eğitimde eşi olan satır (5 tohum ort.)": _rastgele_bolmede_eslesen(df, kesim),
+        **_tekrarlar(df, b),
         "Amount==0 işlem (dolandırıcılık)": f"{int((df['Amount'] == 0).sum())} ({int(df.loc[df['Amount'] == 0, 'Class'].sum())})",
         "dolandırıcılık sayısı": int(df["Class"].sum()),
         "dolandırıcılık oranı": round(float(df["Class"].mean()), 5),
         "hepsine 0 diyen modelin doğruluğu": round(1 - float(df["Class"].mean()), 5),
         "Time aralığı (saat)": round(float(df["Time"].max() - df["Time"].min()) / 3600, 2),
-        "son %20 testte işlem": len(test),
-        "son %20 testte dolandırıcılık": int(test["Class"].sum()),
-        "kesim (saat)": round(float(df["Time"].iloc[kesim]) / 3600, 2),
+        **{f"{ad} (işlem; dolandırıcılık; saat)":
+           f"{len(k)}; {int(df['Class'].iloc[k].sum())}; {df['Time'].iloc[k[0]] / 3600:.2f} – {df['Time'].iloc[k[-1]] / 3600:.2f}"
+           for ad, k in (("iç eğitim", b.ic_egitim), ("iç test", b.ic_test), ("dış test E", b.E))},
         "Amount ort./medyan/maks": (
             round(float(df["Amount"].mean()), 2),
             round(float(df["Amount"].median()), 2),
@@ -133,7 +148,7 @@ def fraud_eda(yol=KOK / "data" / "raw" / "creditcard.csv") -> pd.DataFrame:
     fig, ax = plt.subplots(figsize=(9, 3.5))
     saat = df.loc[df["Class"] == 1, "Time"] / 3600
     ax.hist(saat, bins=48)
-    ax.axvline(df["Time"].iloc[kesim] / 3600, color="red", ls="--", label="%80/%20 kesim")
+    ax.axvline(df["Time"].iloc[b.E[0]] / 3600, color="red", ls="--", label="Dış test (E) başlangıcı")
     ax.set_xlabel("Saat")
     ax.set_ylabel("Dolandırıcılık işlemi")
     ax.set_title("Dolandırıcılığın zamana dağılımı")
@@ -145,7 +160,6 @@ def fraud_eda(yol=KOK / "data" / "raw" / "creditcard.csv") -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    import sys
     pd.set_option("display.max_colwidth", None)
     hedef = sys.argv[1] if len(sys.argv) > 1 else "hepsi"
     if hedef in ("bist", "hepsi"):

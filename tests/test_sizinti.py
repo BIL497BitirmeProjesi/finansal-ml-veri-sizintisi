@@ -8,6 +8,7 @@ import deney
 import kurulumlar
 import metrikler
 import ozellikler
+import simulasyon
 import veri
 from modeller import model_kur
 
@@ -200,6 +201,19 @@ def test_10_smote_yalniz_fit_sirasinda():
                      ("model", model_kur("lr", 0))]).fit(X, y)
     assert pipe.named_steps["olcek"].n_samples_seen_ == 500
     assert pipe.predict(X[:37]).shape == (37,)
+
+
+# ------------------------------------------------------------------ Simülasyon maliyeti
+
+def test_simulasyon_maliyeti():
+    """Her gün yükseliş: 3 ayrı al-sat. Al-tut: tek alım ve tek satım."""
+    r, c = np.array([0.02, -0.01, 0.03]), 0.002
+    brut = np.prod(1 + r)
+    for yorum, kalan in (("islem", (1 - c) ** 2), ("cift", 1 - c)):
+        s = simulasyon.simule_et(r, np.ones(3, int), c, yorum)
+        assert s["toplam_getiri"] == pytest.approx(brut * kalan ** 3 - 1)
+        assert s["al_tut_getiri"] == pytest.approx(brut * kalan - 1)
+    assert simulasyon.simule_et(r, np.zeros(3, int), c)["toplam_getiri"] == 0
 
 
 # ------------------------------------------------------------------ İstatistik yardımcıları

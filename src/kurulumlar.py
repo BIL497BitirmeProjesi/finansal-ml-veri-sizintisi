@@ -49,12 +49,15 @@ class Hazirlik:
 
 
 def rastgelelik(veri_adi: str, kurulum: str, model: str) -> str:
-    """Bu koşulda tohumla değişen kaynaklar (yol haritası 3.5)."""
+    """Bu koşulda tohumla değişen kaynaklar (yol haritası 3.5). (a) ve hepsi'de bölme, (c)'de ise test
+    kümesine giren sentetik örnekler değiştiği için iç test kümesi de tohumla değişir."""
     parca = []
     if kurulum in ("a", "hepsi"):
         parca.append("bolme")
     if veri_adi == "fraud":
         parca.append("smote")
+    if kurulum == "c":
+        parca.append("ic_test")
     if model != "lr":
         parca.append("model")
     return "+".join(parca) or "yok"

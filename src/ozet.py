@@ -144,7 +144,7 @@ def walk_forward_tablosu(df):
     wf = df[df["degerlendirme"].str.startswith("wf_")]
     satirlar = []
     for (veri_adi, model), g in wf.groupby(["veri", "model"]):
-        for m in BIRINCIL[veri_adi]:
+        for m in BIRINCIL[veri_adi] + ["dengeli_dogruluk", "mcc"]:
             blok = g.groupby("degerlendirme")[m].mean()                  # her blokta tohum ortalaması
             tohum_std = g.groupby("degerlendirme")[m].std(ddof=1).mean()
             s = {"veri": veri_adi, "model": model, "metrik": m,
@@ -154,6 +154,8 @@ def walk_forward_tablosu(df):
                 s[k] = v
             for k, v in g.groupby("degerlendirme")["n_pozitif"].first().items():
                 s[f"{k}_n_pozitif"] = v
+            for k, v in g.groupby("degerlendirme")["cogunluk_referansi"].first().items():
+                s[f"{k}_cogunluk"] = v
             satirlar.append(s)
     return pd.DataFrame(satirlar)
 
@@ -263,30 +265,28 @@ def sekil_walk_forward(df):
 
 
 def sekil_simulasyon(sim):
-    s = sim[(sim["yorum"] == "islem") | (sim["maliyet"] == 0)]
-    kosullar = ["dogru", "a", "b5", "d", "hepsi"]
-    fig, axes = plt.subplots(1, 3, figsize=(13, 3.8), sharey=True)
-    for ax, model in zip(axes, ["lr", "rf", "xgb"]):
-        x = np.arange(len(kosullar))
-        for j, c in enumerate(simulasyon.MALIYETLER):
-            sm = s[(s["model"] == model) & (s["maliyet"] == c)].set_index(["kurulum", "degerlendirme"])
-            rap = [sm.loc[(k, "ic"), "toplam_getiri"] for k in kosullar]
-            ger = [sm.loc[(k, "E"), "toplam_getiri"] for k in kosullar]
-            ax.bar(x + (2 * j - 2.5) * 0.13, rap, 0.13, color=plt.cm.Blues(0.45 + 0.2 * j),
-                   label=f"raporlanan, c=%{c * 100:.1f}")
-            ax.bar(x + (2 * j - 1.5) * 0.13, ger, 0.13, color=plt.cm.Oranges(0.45 + 0.2 * j),
-                   label=f"gerçek, c=%{c * 100:.1f}")
-        al_tut = s[(s["model"] == model) & (s["maliyet"] == 0) & (s["kurulum"] == "dogru") &
-                   (s["degerlendirme"] == "E")]["al_tut_getiri"].iloc[0]
-        ax.axhline(al_tut, color="k", lw=0.8, ls="--", label="al-tut (E, c=0)")
-        ax.axhline(0, color="grey", lw=0.5)
-        ax.set_xticks(x, [AD[k] for k in kosullar], rotation=30, ha="right", fontsize=8)
-        ax.set_title(MODEL_AD[model], fontsize=10)
-    axes[0].set_ylabel("Toplam getiri")
-    axes[0].yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
-    tut, ad = axes[0].get_legend_handles_labels()
-    fig.legend(tut, ad, loc="lower center", ncol=7, fontsize=8, frameon=False)
-    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    """Üst sıra raporlanan (iç test), alt sıra gerçek (E). Siyah çizgiler aynı dönemin al-tut getirisidir."""
+    s = sim[sim["yorum"] == "islem"]
+    kosullar = list(kurulumlar.KURULUMLAR["bist"])
+    renkler = ("#8db9ec", "#2a78d6", "#14427c")
+    fig, axes = plt.subplots(2, 3, figsize=(13, 6.4), sharey="row", sharex=True)
+    x = np.arange(len(kosullar))
+    for satir, (deg, ad) in enumerate((("ic", "Raporlanan (iç test)"), ("E", "Gerçek (dış test E)"))):
+        for ax, model in zip(axes[satir], ["lr", "rf", "xgb"]):
+            sm = s[(s["model"] == model) & (s["degerlendirme"] == deg)].set_index(["kurulum", "maliyet"])
+            for j, c in enumerate(simulasyon.MALIYETLER):
+                ax.bar(x + (j - 1) * 0.27, [sm.loc[(k, c), "toplam_getiri"] for k in kosullar], 0.25,
+                       color=renkler[j], label=f"maliyet %{100 * c:.1f}".replace(".", ",") if c else "maliyetsiz")
+            ax.hlines([sm.loc[(k, 0.0), "al_tut_getiri"] for k in kosullar], x - 0.42, x + 0.42, color="k", lw=1.4,
+                      label="al-tut (aynı dönem, maliyetsiz)")
+            ax.axhline(0, color="grey", lw=0.6)
+            ax.set_title(f"{MODEL_AD[model]}: {ad}", fontsize=10)
+            ax.set_xticks(x, [AD[k] for k in kosullar], rotation=30, ha="right", fontsize=8)
+            ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"%{100 * v:,.0f}".replace(",", ".")))
+        axes[satir][0].set_ylabel("Toplam getiri")
+    tut, ad = axes[0][0].get_legend_handles_labels()
+    fig.legend(tut, ad, loc="lower center", ncol=4, fontsize=9, frameon=False)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(SEKIL / "sekil8_simulasyon.png", dpi=200)
     plt.close(fig)
 
@@ -300,7 +300,8 @@ def md_tablo(df: pd.DataFrame) -> str:
 
 def ozet_md(df, olcu, mc, ga, wf, sim):
     y = ["# Deney sonuçları özeti", "",
-         f"Kaynak: `results/results.csv` ({len(df)} satır), git commit `{df['git_commit'].iloc[0]}`. "
+         f"Kaynak: `results/results.csv` ({len(df)} satır), git commit "
+         f"{', '.join(f'`{k}` ({n} satır)' for k, n in df['git_commit'].value_counts().items())}. "
          "Değerler 5 tohumun ortalaması ± std'sidir. Raporlanan = hatalı protokolün kendi iç testi; "
          "gerçek = aynı modelin dış test dönemi E'deki başarımı.", ""]
     for veri_adi, m in [("bist", "dogruluk"), ("fraud", "f1")]:
@@ -319,9 +320,24 @@ def ozet_md(df, olcu, mc, ga, wf, sim):
             e = d[d.degerlendirme == "E"]["cogunluk_referansi"].iloc[0]
             i = d[d.degerlendirme == "ic"]["cogunluk_referansi"].iloc[0]
             y.append(f"- Çoğunluk sınıfı referansı: iç test {i:.4f}, E {e:.4f}")
+            p_ic, p_E = ((x["n_pozitif"] / x["n_test"]).iloc[0] for x in (d[d.degerlendirme == k] for k in ("ic", "E")))
+            y.append(f"- Her gün yükseliş diyen tahminin F1 referansı: iç test {2 * p_ic / (1 + p_ic):.4f}, "
+                     f"E {2 * p_E / (1 + p_E):.4f}. F1 bu tahmini ödüllendirir; tek başına yorumlanmaz.")
+            for model in ["lr", "rf", "xgb"]:
+                pay = [np.mean([np.mean(tahmin_oku("bist", "dogru", model, t)[f"p_{k}"] >= ESIK) for t in range(5)])
+                       for k in ("ic", "E")]
+                y.append(f"- {MODEL_AD[model]} doğru kurulumda günlerin iç testte %{100 * pay[0]:.1f}'inde, "
+                         f"E'de %{100 * pay[1]:.1f}'inde yükseliş tahmin ediyor.")
+        ek = {"dengeli_dogruluk": "Gerçek dengeli doğruluk", "mcc": "Gerçek MCC"} if veri_adi == "bist" else \
+            {"pr_auc": "Gerçek PR-AUC", "mcc": "Gerçek MCC"}
+        for k, ad in ek.items():
+            t[ad] = t.merge(olcu[(olcu["veri"] == veri_adi) & (olcu["metrik"] == k)],
+                            on=["model", "kurulum"])["gercek_y"].round(4).to_numpy()
         y += ["", md_tablo(t[["Model", "Kurulum", "Raporlanan", "Gerçek", "delta_R", "delta_E",
-                               "yanilsama_payi", "net_yanilsama_payi"]]), ""]
-    y += ["## McNemar (kesin; tohumlar eşlenmiş; medyan p betimleyicidir)", "",
+                               "yanilsama_payi", "net_yanilsama_payi", *ek.values()]]), ""]
+    y += ["## McNemar (kesin; tohumlar eşlenmiş; betimleyici, düzeltmesiz)", "",
+          f"{len(mc)} karşılaştırma yapılmıştır ve çoklu karşılaştırma düzeltmesi (Holm) uygulanmamıştır. BIST'te LR "
+          "deterministiktir: 5 tohumda anlamlı görünmesi aynı testin beş kez tekrarıdır, ek kanıt değildir.", "",
           md_tablo(mc[["veri", "model", "kurulum", "kapsam", "n_ornek", "medyan_p", "anlamli_tohum"]]
                    .assign(medyan_p=lambda x: x["medyan_p"].map(lambda v: f"{v:.3g}"))), ""]
     g = ga.copy()
@@ -331,10 +347,14 @@ def ozet_md(df, olcu, mc, ga, wf, sim):
     y += [f"## Dış test güven aralıkları (eşleştirilmiş bootstrap, B = {B}; BIST'te blok uzunluğu 7)", "",
           md_tablo(g[["veri", "model", "kurulum", "metrik", "M_E (%95 GA)", "Δ_E (%95 GA)"]]), ""]
     w = wf.copy()
-    sutun = [c for c in w.columns if c.startswith("wf_") and not c.endswith("n_pozitif")]
+    sutun = [c for c in w.columns if c.startswith("wf_") and c.count("_") == 1]
     y += ["## Walk-forward (doğru kurulum): zamana bağlı değişkenlik", "",
           md_tablo(w[["veri", "model", "metrik", "bloklar_arasi_ort", "bloklar_arasi_std",
-                      "blok_ici_tohum_std_ort"] + sutun].round(4)), ""]
+                      "blok_ici_tohum_std_ort"] + sutun].round(4)), "",
+          "BIST'te blokların çoğunluk sınıfı referansı: " + ", ".join(
+              f"{k} {w.loc[w['veri'] == 'bist', f'{k}_cogunluk'].iloc[0]:.3f}" for k in sutun
+              if f"{k}_cogunluk" in w and w.loc[w["veri"] == "bist", f"{k}_cogunluk"].notna().any()) +
+          ". Bloklar arası doğruluk farkının büyük kısmı bu orandan gelir; dengeli doğruluk ve MCC birlikte okunmalıdır.", ""]
     s = sim[sim["degerlendirme"].isin(["ic", "E"]) & (sim["yorum"] == "islem")]
     s = s[s["kurulum"].isin(["dogru", "a", "b5", "d", "hepsi"])]
     y += ["## Simülasyon (BIST; maliyet alım ve satımda ayrı ayrı; tohum ortalaması)", "",

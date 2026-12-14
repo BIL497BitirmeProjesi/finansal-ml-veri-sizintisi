@@ -60,6 +60,10 @@ def basarim() -> pd.DataFrame:
              "std_ic": ic["dogruluk_std"], "std_E": E["dogruluk_std"],
              "cogunluk_ic": ic["cogunluk_referansi_mean"], "cogunluk_E": E["cogunluk_referansi_mean"],
              "yanilsama_payi": ic["dogruluk_mean"] - E["dogruluk_mean"]}
+        for ad, x in (("ic", ic), ("E", E)):
+            p = x["n_pozitif"] / x["n_test"]
+            s |= {f"f1_{ad}": x["f1_mean"], f"hep_yukselis_f1_{ad}": 2 * p / (1 + p),
+                  f"dengeli_dogruluk_{ad}": x["dengeli_dogruluk_mean"], f"mcc_{ad}": x["mcc_mean"]}
         if k != "dogru":
             s |= {"delta_R": so.loc[k, "delta_R_ort"], "delta_E": so.loc[k, "delta_E_ort"],
                   "mcnemar_p_ic": m[(k, "ic")], "mcnemar_p_E": m[(k, "E")]}
@@ -77,7 +81,9 @@ def walk_forward() -> pd.DataFrame:
         p = float(y.loc[gunler].mean())
         satirlar.append({"blok": k, "egitim_gun": len(egitim), "test_bas": gunler[0].strftime("%d.%m.%Y"),
                          "test_son": gunler[-1].strftime("%d.%m.%Y"),
-                         "dogruluk": w.loc[f"wf_{k}", "dogruluk_mean"], "cogunluk_referansi": max(p, 1 - p)})
+                         "dogruluk": w.loc[f"wf_{k}", "dogruluk_mean"], "cogunluk_referansi": max(p, 1 - p),
+                         "dengeli_dogruluk": w.loc[f"wf_{k}", "dengeli_dogruluk_mean"],
+                         "mcc": w.loc[f"wf_{k}", "mcc_mean"]})
     return pd.DataFrame(satirlar)
 
 
@@ -131,10 +137,11 @@ def sekil_maliyet(m: pd.DataFrame):
                 ax.annotate(tr(vi, 0 if deg == "ic" else 1), (xi, vi), xytext=(0, 3 if vi >= 0 else -3), textcoords="offset points",
                             ha="center", va="bottom" if vi >= 0 else "top", fontsize=7.5, color="#333333",
                             bbox=dict(facecolor="white", edgecolor="none", pad=0.6), zorder=5)
+        al_tut = 100 * s[(s["degerlendirme"] == deg) & (s["maliyet"] == 0) & (s["kurulum"] == "dogru")]["al_tut_getiri"].iloc[0]
+        ax.axhline(al_tut, color="#555555", lw=1, ls="--")
+        ax.text(len(KOSULLAR) - 0.5, al_tut + (1.5 if deg == "E" else 15), f"al-tut: %{tr(al_tut)}", ha="right", fontsize=8,
+                color="#333333", bbox=dict(facecolor="white", edgecolor="none", pad=0.6), zorder=6)
         if deg == "E":
-            al_tut = 100 * s[(s["degerlendirme"] == "E") & (s["maliyet"] == 0)]["al_tut_getiri"].iloc[0]
-            ax.axhline(al_tut, color="#555555", lw=1, ls="--")
-            ax.text(len(KOSULLAR) - 0.5, al_tut + 1.5, f"al-tut: %{tr(al_tut)}", ha="right", fontsize=8, color="#333333")
             ax.set_ylim(-70, 25)
         else:
             ax.set_ylim(-170, 1180)
