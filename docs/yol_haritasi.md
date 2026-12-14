@@ -258,7 +258,7 @@ Dönem sonu raporundaki Tablo 16 ile aynıdır. Bütün koşulların ön sonuçl
 | Hafta | İş | Çıktı |
 |---|---|---|
 | 1 | Dönem sonu raporuna verilen geri bildirimin işlenmesi, planın tarihlendirilmesi | Güncel plan |
-| 2 | Ön sonuçların temiz ortamda yeniden üretilmesi, sonuç dosyasının sabitlenmesi | Kesinleşmiş `results.csv` |
+| 2 | Sonuçların farklı bir dış test döneminde sınanması ve karar eşiğine duyarlılığının ölçülmesi | Duyarlılık tablosu |
 | 3 | (a): bölme tohumu ile model tohumunun etkisinin ayrıştırılması | Tablo |
 | 4 | (a): eğitim verisinin E'ye yakınlığının (güncellik) etkisinin ayrıştırılması | Tablo + grafik |
 | 5 | (b): ikinci canlı hesap seçeneği (t'de hesaplanabilen son tam merkezli değer) | Grafik |
@@ -403,7 +403,7 @@ Güz sonu işinin gerçek dağılımı (commit geçmişiyle uyumlu). İlk planda
 | | Yağızhan Can | Furkan Topçu |
 |---|---|---|
 | 11–14. hafta | Kodun ve sonuçların gözden geçirilmesi, deneylerin ikinci bilgisayarda yeniden çalıştırılması, pilotun bağımsız hesapla doğrulanması; XGBoost'un iş parçacığı sorunu; `pilot.py`; denetim düzeltmeleri; dalın birleştirilmesi; dönem sonu raporu | Yol haritası; deney altyapısı (`src/`), sızıntı testleri, `ozet.py`; deneylerin çalıştırılması; kaynak künyelerinin doğrulanması; bağımsız denetim listesi |
-| Bahar | Kredi kartı: (a), (c), (d), tekrar eden satırlar; güven aralıkları, McNemar, Holm; temiz ortamda denetim | BIST: (a), (b), (d), tohum ayrıştırması; simülasyon ve grafikler; kontrol listesi, final raporunun birleştirilmesi |
+| Bahar | Kredi kartı: (a), (c), (d), tekrar eden satırlar; güven aralıkları, McNemar, Holm; farklı dış test dönemi ve karar eşiği duyarlılığı | BIST: (a), (b), (d), tohum ayrıştırması; simülasyon ve grafikler; kontrol listesi, final raporunun birleştirilmesi |
 
 ---
 
