@@ -9,6 +9,7 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+matplotlib.rcParams["font.family"] = ["Arial", "DejaVu Sans"]  # rapor metniyle aynı yazı tipi
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
