@@ -1,6 +1,6 @@
 # Deney sonuçları özeti
 
-Kaynak: `results/results.csv` (495 satır), git commit `686d666` (330 satır), `e6e8034` (165 satır). Değerler 5 tohumun ortalaması ± std'sidir. Raporlanan = hatalı protokolün kendi iç testi; gerçek = aynı modelin dış test dönemi E'deki başarımı.
+Kaynak: `results/results.csv` (495 satır), git commit `c38b1ea` (495 satır). Değerler 5 tohumun ortalaması ± std'sidir. Raporlanan = hatalı protokolün kendi iç testi; gerçek = aynı modelin dış test dönemi E'deki başarımı.
 
 ## BIST 100: dogruluk
 
