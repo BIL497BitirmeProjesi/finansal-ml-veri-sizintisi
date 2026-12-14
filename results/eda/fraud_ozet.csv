@@ -5,12 +5,17 @@ veri türleri,float64: 30 sütun; Class: int64
 eksik değer (toplam),0
 tekrar eden satır,1081
 tekrar edenlerde dolandırıcılık,19
+tam tekrar: kronolojik sınırı aşan grup,0
+tam tekrar: E'de olup D'de eşi olan satır (dolandırıcılık),0 (0)
+tam tekrar: rastgele iç testte olup eğitimde eşi olan satır (5 tohum ort.),255.2
+Time dışında özdeş satır: kronolojik sınırı aşan grup,1251
+Time dışında özdeş satır: E'de olup D'de eşi olan satır (dolandırıcılık),1722 (0)
 Amount==0 işlem (dolandırıcılık),1825 (27)
 dolandırıcılık sayısı,492
 dolandırıcılık oranı,0.00173
 hepsine 0 diyen modelin doğruluğu,0.99827
 Time aralığı (saat),48.0
-son %20 testte işlem,56962
-son %20 testte dolandırıcılık,75
-kesim (saat),40.35
+iç eğitim (işlem; dolandırıcılık; saat),182276; 365; 0.00 – 34.81
+iç test (işlem; dolandırıcılık; saat),45569; 52; 34.81 – 40.35
+dış test E (işlem; dolandırıcılık; saat),56962; 75; 40.35 – 48.00
 Amount ort./medyan/maks,"(88.35, 22.0, 25691.16)"
